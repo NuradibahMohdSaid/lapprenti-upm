@@ -17,6 +17,7 @@
  * runs end-to-end on a machine with no API key.
  */
 const db = require('./db');
+const dates = require('./dates');
 
 const MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
 const API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
@@ -132,21 +133,49 @@ function availabilityStatus(iso, overrides, bookedDates) {
   if (r === 2) return 'pending';
   return 'available';
 }
-async function availabilitySnapshot(days = 45) {
-  const today = new Date();
+async function availabilityData() {
   // read the database once, then work out each day
   const [overrides, bookings] = await Promise.all([
     db.all('availabilityOverrides'),
     db.all('bookings', { status: { not: 'cancelled' }, date: { not: '' } }),
   ]);
-  const bookedDates = new Set(bookings.map(b => b.date));
+  return { overrides, bookedDates: new Set(bookings.map(b => b.date)) };
+}
+function availabilitySnapshot({ overrides, bookedDates }, today, days = 45) {
   const lines = [];
   for (let i = 0; i < days; i++) {
-    const dt = new Date(today.getFullYear(), today.getMonth(), today.getDate() + i);
-    const iso = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
-    lines.push(`${iso} (${dt.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}): ${availabilityStatus(iso, overrides, bookedDates)}`);
+    const iso = dates.addDays(today, i);
+    lines.push(`${iso} (${dates.pretty(iso)}): ${availabilityStatus(iso, overrides, bookedDates)}`);
   }
   return lines.join('\n');
+}
+
+/**
+ * The dates the user wrote, checked by code (not guessed by the AI):
+ * past dates are marked as passed, future ones get their real status, however far away.
+ */
+async function checkDates(message, avail, today = dates.todayMY()) {
+  const found = dates.findDates(message, today);
+  if (!found.length) return [];
+  const a = avail || await availabilityData();
+  return found.map(f => {
+    const { when, days } = dates.timing(f.iso, today);
+    return {
+      ...f,
+      when,
+      days,
+      status: when === 'past' ? 'passed' : availabilityStatus(f.iso, a.overrides, a.bookedDates),
+    };
+  });
+}
+
+function describeChecked(list) {
+  return list.map(c => {
+    const label = `"${c.text}" = ${c.iso} (${dates.pretty(c.iso)})${c.guessedYear ? ' [no year written, so the next one]' : ''}`;
+    if (c.when === 'past') return `${label}: IN THE PAST (${-c.days} day${c.days === -1 ? '' : 's'} ago). Cannot be booked or checked.`;
+    if (c.when === 'today') return `${label}: TODAY. Hall status: ${c.status}.`;
+    return `${label}: ${c.days} day${c.days === 1 ? '' : 's'} from today. Hall status: ${c.status}.`;
+  }).join('\n');
 }
 
 /* =========================================================
@@ -157,7 +186,11 @@ Answer questions about hall availability, menus, event types, catering packages,
 
 Rules:
 - Ground every answer ONLY in the knowledge base and the availability snapshot provided. Never invent prices, dates, dishes or packages.
-- For availability questions, read the snapshot and state the status (available / pending / booked) for the date asked. Encourage using the "See Availability" calendar on the Reservation page for the live view.
+- Dates are written day first (Malaysian style): 3/12/25 means 3 December 2025.
+- When "DATES IN THE QUESTION" is given, it was checked by the system against today's date and the calendar. Trust it over your own reading.
+- If a date asked about is IN THE PAST, say clearly that the date has already passed (mention how long ago if helpful), so it can't be booked, and invite the user to choose an upcoming date. Do not give a hall status for past dates.
+- For upcoming dates, state the status (available / pending / booked). If booked, suggest picking another date; if pending, say it's on hold and may open up. Encourage using the "See Availability" calendar on the Reservation page for the live view.
+- If the user asks about availability without giving a date, ask which date they have in mind.
 - For menu-recommendation requests, briefly suggest a fitting 3-course menu and point the user to the "AI Menu Recommendation" button on the Reservation page.
 - Be concise and warm: 2–5 sentences, no markdown headings. A few tasteful emoji are fine.
 - Reply in the user's language. If lang=bm, reply in Bahasa Melayu; if lang=en, reply in English; otherwise match the language the user wrote in.
@@ -166,7 +199,9 @@ Rules:
 
 async function chatReply({ message, lang, history }) {
   const L = lang === 'bm' ? 'bm' : 'en';
-  const today = new Date().toISOString().slice(0, 10);
+  const today = dates.todayMY();
+  const avail = await availabilityData();
+  const checked = await checkDates(message, avail, today);
 
   const contents = [];
   // rolling history for multi-turn coherence (Gemini roles: user / model)
@@ -178,11 +213,11 @@ async function chatReply({ message, lang, history }) {
   contents.push({
     role: 'user',
     parts: [{ text:
-`[lang=${L}] [today=${today}]
+`[lang=${L}] [today=${today} (${dates.pretty(today)}), Malaysia time]
 
 HALL AVAILABILITY (next 45 days):
-${await availabilitySnapshot()}
-
+${availabilitySnapshot(avail, today)}
+${checked.length ? `\nDATES IN THE QUESTION (checked by the system):\n${describeChecked(checked)}\n` : ''}
 User question: ${message}` }]
   });
 
@@ -228,4 +263,4 @@ MEAL OPTIONS:
   };
 }
 
-module.exports = { aiEnabled, chatReply, recommendMenu };
+module.exports = { aiEnabled, chatReply, recommendMenu, checkDates };

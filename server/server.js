@@ -19,6 +19,7 @@ const path = require('path');
 
 const db = require('./db');
 const ai = require('./ai');
+const dates = require('./dates');
 const mailer = require('./mailer');
 const reminders = require('./reminders');
 const storage = require('./storage');
@@ -266,6 +267,24 @@ app.post('/api/recommend', wrap(async (req, res) => {
 ========================================================= */
 async function keywordChat(message, L) {
   const s = (message || '').toLowerCase();
+  const en = L === 'en';
+
+  // 0) a date in the question -> answer from the calendar (past dates are flagged)
+  const checked = await ai.checkDates(message);
+  if (checked.length) {
+    const word = { available: en ? 'available ✅' : 'tersedia ✅', pending: en ? 'on hold (pending) ⏳' : 'ditahan (menunggu) ⏳', booked: en ? 'already booked ❌' : 'sudah ditempah ❌' };
+    const lines = checked.map(c => {
+      const day = dates.pretty(c.iso, L);
+      if (c.when === 'past') return en
+        ? `${day} has already passed (${-c.days} day${c.days === -1 ? '' : 's'} ago), so it can't be booked.`
+        : `${day} sudah berlalu (${-c.days} hari lalu), jadi tidak boleh ditempah.`;
+      return en ? `${day}: the hall is ${word[c.status] || c.status}.` : `${day}: dewan ${word[c.status] || c.status}.`;
+    });
+    const tail = checked.some(c => c.when === 'past' || c.status !== 'available')
+      ? (en ? ' Please pick another upcoming date. The "See Availability" calendar on the Reservation page shows open days.' : ' Sila pilih tarikh lain yang akan datang. Kalendar "Lihat Ketersediaan" di halaman Tempahan menunjukkan hari kosong.')
+      : (en ? ' You can reserve it on the Reservation page.' : ' Anda boleh menempah di halaman Tempahan.');
+    return lines.join('\n') + tail;
+  }
 
   // 1) retrieval over FAQ knowledge base
   const faq = (await db.all('faq')).find(f => f.keywords.split(' ').some(k => k && s.includes(k)));

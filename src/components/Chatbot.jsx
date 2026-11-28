@@ -71,9 +71,12 @@ export default function Chatbot() {
           {msgs.map((m, i) => <div key={i} className={'msg ' + m.who}>{m.text}</div>)}
           {typing && <div className="msg bot"><span className="typing">•••</span></div>}
         </div>
-        <div className="chips">
-          {CHIPS[en ? 'en' : 'bm'].map(c => <span key={c} className="chip" onClick={() => send(c)}>{c}</span>)}
-        </div>
+        {/* suggested questions: only until the user asks their first question */}
+        {!msgs.some(m => m.who === 'user') && (
+          <div className="chips">
+            {CHIPS[en ? 'en' : 'bm'].map(c => <span key={c} className="chip" onClick={() => send(c)}>{c}</span>)}
+          </div>
+        )}
         <div className="chat-input">
           <input placeholder="Ask anything…" value={input}
             onChange={e => setInput(e.target.value)}
