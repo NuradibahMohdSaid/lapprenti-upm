@@ -1,0 +1,231 @@
+/**
+ * ai.js — free-tier LLM integration (Google Gemini) for Lapprenti UPM.
+ *
+ * Uses Google's Gemini API (free tier via Google AI Studio — no credit card needed)
+ * through its REST endpoint with the built-in `fetch` (Node 18+), so there is NO extra
+ * SDK dependency. Get a free key at https://aistudio.google.com/apikey
+ *
+ * Two capabilities, both grounded in the live database (db.js -> Supabase PostgreSQL):
+ *   - chatReply()      RAG-style chatbot: retrieves the menu / packages / events /
+ *                      FAQ / availability knowledge base, hands it to the model, and
+ *                      generates a grounded, multilingual reply.
+ *   - recommendMenu()  AI menu recommendation: reads the real menu + meal options
+ *                      and curates a themed three-course menu (JSON output).
+ *
+ * Graceful degradation: if GEMINI_API_KEY is not set (or a call fails/times out), the
+ * caller falls back to the offline keyword logic in server.js, so the prototype still
+ * runs end-to-end on a machine with no API key.
+ */
+const db = require('./db');
+
+const MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
+const API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
+
+function aiEnabled() { return !!process.env.GEMINI_API_KEY; }
+
+/* ---------- low-level call to Gemini generateContent ---------- */
+async function generate({ system, contents, json }) {
+  const key = process.env.GEMINI_API_KEY;
+  if (!key) throw new Error('AI disabled');
+
+  const body = {
+    contents,
+    generationConfig: {
+      temperature: 0.7,
+      maxOutputTokens: json ? 900 : 1024,
+      // Gemini 2.5 Flash "thinks" by default and can consume the whole output
+      // budget; disable it for fast, complete replies.
+      thinkingConfig: { thinkingBudget: 0 }
+    }
+  };
+  if (system) body.system_instruction = { parts: [{ text: system }] };
+  if (json) body.generationConfig.responseMimeType = 'application/json';
+
+  const ctrl = new AbortController();
+  const timer = setTimeout(() => ctrl.abort(), 20000);
+  let res;
+  try {
+    res = await fetch(`${API_BASE}/${MODEL}:generateContent?key=${key}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+      signal: ctrl.signal
+    });
+  } finally { clearTimeout(timer); }
+
+  if (!res.ok) {
+    const detail = await res.text().catch(() => '');
+    throw new Error(`Gemini ${res.status}: ${detail.slice(0, 200)}`);
+  }
+  const data = await res.json();
+  const text = (data.candidates?.[0]?.content?.parts || [])
+    .map(p => p.text || '').join('').trim();
+  if (!text) throw new Error('Empty AI reply');
+  return text;
+}
+
+/* ---------- knowledge base (stable system instruction) ---------- */
+async function knowledgeBase() {
+  const money = n => `RM${n}`;
+  const [menu, packageList, eventTypeList, eventList, meals, faqList] = await Promise.all([
+    db.all('menu'), db.all('packages'), db.all('eventTypes'), db.all('events'), db.all('meals'), db.all('faq'),
+  ]);
+  const byCat = c => menu.filter(m => m.category === c)
+    .map(m => `  - ${m.name} (${money(m.price)}): ${m.desc}`).join('\n');
+  const packages = packageList
+    .map(p => `  - ${p.name} ${money(p.price)}/pax — includes: ${p.includes.join(', ')}`).join('\n');
+  const eventTypes = eventTypeList.map(e => `  - ${e.name}: ${e.desc}`).join('\n');
+  const events = eventList
+    .map(e => `  - ${e.title} (by ${e.organiser}) — ${e.date}, ${e.start}–${e.end} at ${e.venue}, ${money(e.price)}/pax${e.deadline ? ', reserve by ' + e.deadline.replace('T', ' ') : ''}`).join('\n');
+  const course = key => (meals[key] || []).map(m => `${m.name}`).join(', ');
+  const faq = faqList
+    .map(f => `  - Q: ${f.keywords.split(' ').slice(0, 5).join(' ')}…\n    A: ${f.answer_en}`).join('\n');
+
+  return `LAPPRENTI UPM — Restaurant & Event Catering knowledge base.
+Lapprenti is a training restaurant at Universiti Putra Malaysia (UPM Serdang, Selangor),
+operating since 1989. It offers fine dining plus event & catering services in an event hall
+(seats up to ~300 guests) with staging, lighting and AV.
+
+CONTACT: +60 3-1234 5678 · events@lapprenti-upm.my · Faculty of Hospitality, UPM Serdang.
+HOURS: Mon–Thu 10am–9pm · Fri 2pm–11pm · Sat–Sun 10am–8pm.
+PAYMENT: QR payment, bank transfer, and journal billing (for internal UPM departments).
+HOW TO BOOK: Reservation page → pick an event type → fill details → choose a package →
+select a 3-course meal → enter contact info → pay. A "See Availability" calendar (synced
+with Google Calendar) shows open dates; an "AI Menu Recommendation" tool curates a menu by theme.
+
+EVENT TYPES:
+${eventTypes}
+
+CATERING PACKAGES (per pax, each includes a 3-course meal):
+${packages}
+
+3-COURSE MEAL OPTIONS:
+  - Appetizers: ${course('appetizer')}
+  - Mains: ${course('main')}
+  - Desserts: ${course('dessert')}
+  - Drinks: ${course('drinks')}
+
+À LA CARTE MENU:
+ Starters:
+${byCat('starters')}
+ Mains:
+${byCat('mains')}
+ Desserts:
+${byCat('desserts')}
+ Beverages:
+${byCat('beverages')}
+
+UPCOMING EVENTS:
+${events}
+
+FREQUENTLY ASKED (reference answers):
+${faq}`;
+}
+
+/* ---------- availability snapshot (volatile context) ---------- */
+function availabilityStatus(iso, overrides, bookedDates) {
+  if (overrides[iso]) return overrides[iso];
+  if (bookedDates.has(iso)) return 'booked';
+  const [, m, d] = iso.split('-').map(Number);
+  const r = (d * 7 + (m - 1) * 3) % 9;
+  if (r === 0 || r === 4) return 'booked';
+  if (r === 2) return 'pending';
+  return 'available';
+}
+async function availabilitySnapshot(days = 45) {
+  const today = new Date();
+  // read the database once, then work out each day
+  const [overrides, bookings] = await Promise.all([
+    db.all('availabilityOverrides'),
+    db.all('bookings', { status: { not: 'cancelled' }, date: { not: '' } }),
+  ]);
+  const bookedDates = new Set(bookings.map(b => b.date));
+  const lines = [];
+  for (let i = 0; i < days; i++) {
+    const dt = new Date(today.getFullYear(), today.getMonth(), today.getDate() + i);
+    const iso = `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+    lines.push(`${iso} (${dt.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}): ${availabilityStatus(iso, overrides, bookedDates)}`);
+  }
+  return lines.join('\n');
+}
+
+/* =========================================================
+   CHATBOT  — grounded, multilingual reply
+========================================================= */
+const CHAT_SYSTEM_RULES = `You are Léa, the friendly AI assistant for Lapprenti UPM (a restaurant & event-catering service).
+Answer questions about hall availability, menus, event types, catering packages, payment, booking steps and general FAQs.
+
+Rules:
+- Ground every answer ONLY in the knowledge base and the availability snapshot provided. Never invent prices, dates, dishes or packages.
+- For availability questions, read the snapshot and state the status (available / pending / booked) for the date asked. Encourage using the "See Availability" calendar on the Reservation page for the live view.
+- For menu-recommendation requests, briefly suggest a fitting 3-course menu and point the user to the "AI Menu Recommendation" button on the Reservation page.
+- Be concise and warm: 2–5 sentences, no markdown headings. A few tasteful emoji are fine.
+- Reply in the user's language. If lang=bm, reply in Bahasa Melayu; if lang=en, reply in English; otherwise match the language the user wrote in.
+- If a question is outside Lapprenti's scope or the data, say so briefly and point them to events@lapprenti-upm.my or +60 3-1234 5678.
+- Respond with the final answer only — no preamble or meta-commentary.`;
+
+async function chatReply({ message, lang, history }) {
+  const L = lang === 'bm' ? 'bm' : 'en';
+  const today = new Date().toISOString().slice(0, 10);
+
+  const contents = [];
+  // rolling history for multi-turn coherence (Gemini roles: user / model)
+  (history || []).slice(-6).forEach(h => {
+    if (h && h.role && h.text) contents.push({ role: h.role === 'bot' ? 'model' : 'user', parts: [{ text: String(h.text) }] });
+  });
+  while (contents.length && contents[0].role === 'model') contents.shift(); // must start with a user turn
+
+  contents.push({
+    role: 'user',
+    parts: [{ text:
+`[lang=${L}] [today=${today}]
+
+HALL AVAILABILITY (next 45 days):
+${await availabilitySnapshot()}
+
+User question: ${message}` }]
+  });
+
+  return generate({ system: `${CHAT_SYSTEM_RULES}\n\n${await knowledgeBase()}`, contents });
+}
+
+/* =========================================================
+   MENU RECOMMENDATION  — themed 3-course menu from the real menu DB
+========================================================= */
+const REC_SYSTEM = `You are the menu designer for Lapprenti UPM. Given an event theme, curate a cohesive
+three-course menu (appetizer, main, dessert) that fits the theme.
+Prefer dishes drawn from the restaurant's actual menu and meal options provided. If nothing on the
+menu fits the theme, you may propose a thematically appropriate dish in the same style of cuisine.
+For each course return: a single representative food emoji, a concise dish name, and a short (<= 12 word) description.
+Return ONLY a JSON object in exactly this shape:
+{"matched":"<short theme label>","appetizer":{"emoji":"","name":"","desc":""},"main":{"emoji":"","name":"","desc":""},"dessert":{"emoji":"","name":"","desc":""}}`;
+
+async function recommendMenu({ theme }) {
+  const [menu, meals] = await Promise.all([db.all('menu'), db.all('meals')]);
+  const catalogue =
+`MENU ITEMS: ${menu.map(m => `${m.name} [${m.category}]`).join('; ')}
+MEAL OPTIONS:
+ appetizers: ${(meals.appetizer || []).map(m => m.name).join(', ')}
+ mains: ${(meals.main || []).map(m => m.name).join(', ')}
+ desserts: ${(meals.dessert || []).map(m => m.name).join(', ')}`;
+
+  const text = await generate({
+    system: `${REC_SYSTEM}\n\n${catalogue}`,
+    contents: [{ role: 'user', parts: [{ text: `Event theme: "${theme}". Curate the three-course menu as JSON.` }] }],
+    json: true
+  });
+
+  const parsed = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));
+  const dish = d => ({ emoji: String(d.emoji || '🍽️').trim(), name: String(d.name || '').trim(), desc: String(d.desc || '').trim() });
+  if (!parsed.appetizer || !parsed.main || !parsed.dessert) throw new Error('Malformed AI recommendation');
+  return {
+    theme,
+    matched: parsed.matched || 'custom',
+    appetizer: dish(parsed.appetizer),
+    main: dish(parsed.main),
+    dessert: dish(parsed.dessert),
+    source: 'ai'
+  };
+}
+
+module.exports = { aiEnabled, chatReply, recommendMenu };

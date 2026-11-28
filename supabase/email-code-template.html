@@ -1,0 +1,18 @@
+<!--
+  Supabase email template for the Lapprenti UPM sign-in code.
+
+  Paste this into BOTH of these in the Supabase dashboard:
+    Authentication -> Emails -> Templates -> "Confirm signup"   (first sign-in of a new customer)
+    Authentication -> Emails -> Templates -> "Magic Link"       (every sign-in after that)
+  Subject for both:  Your Lapprenti UPM sign-in code
+
+  {{ .Token }} is replaced by Supabase with the 6-digit code. Do not remove it.
+-->
+<div style="font-family:Arial,sans-serif;max-width:420px;margin:0 auto;color:#1c241d">
+  <h2 style="color:#341215;margin-bottom:4px">Lapprenti UPM</h2>
+  <p style="color:#6e6a5c;margin-top:0">Restaurant &amp; Event Catering</p>
+  <p>Your sign-in code is:</p>
+  <p style="font-size:32px;font-weight:bold;letter-spacing:8px;color:#341215;margin:12px 0">{{ .Token }}</p>
+  <p style="color:#6e6a5c">Type this code in the sign-in window. It expires in 1 hour and works once.</p>
+  <p style="color:#6e6a5c;font-size:13px">If you didn't try to sign in, you can ignore this email.</p>
+</div>

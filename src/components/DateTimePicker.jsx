@@ -1,0 +1,136 @@
+/* DateTimePicker.jsx — reservation "when": a month calendar that shows which days are free,
+   plus simple time-slot buttons instead of the browser's date/time boxes */
+import { useEffect, useState } from 'react'
+import { useLang } from '../i18n.js'
+import { fmtDate, fmtTime } from './EventPage.jsx'
+
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December']
+const MONTHS_BM = ['Januari', 'Februari', 'Mac', 'April', 'Mei', 'Jun', 'Julai', 'Ogos', 'September', 'Oktober', 'November', 'Disember']
+const pad = n => String(n).padStart(2, '0')
+const isoOf = (y, m, d) => `${y}-${pad(m + 1)}-${pad(d)}`
+
+/* ---------- month calendar ---------- */
+export function DateCalendar({ value, onChange }) {
+  const { lang, t } = useLang()
+  const en = lang === 'en'
+  const now = new Date()
+  const todayIso = isoOf(now.getFullYear(), now.getMonth(), now.getDate())
+
+  // open on the chosen date's month, otherwise this month
+  const startOf = v => (v ? { y: +v.slice(0, 4), m: +v.slice(5, 7) - 1 } : { y: now.getFullYear(), m: now.getMonth() })
+  const [cal, setCal] = useState(() => startOf(value))
+  const [avail, setAvail] = useState({})
+
+  // a date picked elsewhere (e.g. the "See availability" pop-up) jumps the calendar there
+  useEffect(() => { if (value) setCal(startOf(value)) }, [value]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    let alive = true
+    fetch(`/api/availability?year=${cal.y}&month=${cal.m}`)
+      .then(r => r.json()).then(j => { if (alive) setAvail(j && !j.error ? j : {}) })
+      .catch(() => { if (alive) setAvail({}) })
+    return () => { alive = false }
+  }, [cal])
+
+  const move = n => setCal(c => { const d = new Date(c.y, c.m + n, 1); return { y: d.getFullYear(), m: d.getMonth() } })
+  const isThisMonth = cal.y === now.getFullYear() && cal.m === now.getMonth()
+
+  const { y, m } = cal
+  const first = new Date(y, m, 1).getDay()
+  const days = new Date(y, m + 1, 0).getDate()
+  const dow = en ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] : ['Ahd', 'Isn', 'Sel', 'Rab', 'Kha', 'Jum', 'Sab']
+  const label = { booked: en ? 'Full' : 'Penuh', pending: en ? 'Pending' : 'Menunggu' }
+
+  const cells = []
+  for (let i = 0; i < first; i++) cells.push(<div className="dc-cell blank" key={'b' + i} />)
+  for (let d = 1; d <= days; d++) {
+    const iso = isoOf(y, m, d)
+    const past = iso < todayIso
+    const status = past ? 'past' : (avail[iso] || 'available')
+    const canPick = !past && status !== 'booked'
+    const cls = ['dc-cell', status, iso === value && 'sel', iso === todayIso && 'today'].filter(Boolean).join(' ')
+    cells.push(
+      <button type="button" key={d} className={cls} disabled={!canPick} onClick={() => onChange(iso)}
+        title={status === 'booked' ? (en ? 'Fully booked' : 'Penuh') : undefined}>
+        <span className="dc-num">{d}</span>
+        {label[status] && <span className="dc-tag">{label[status]}</span>}
+      </button>
+    )
+  }
+
+  return (
+    <div className="date-cal">
+      <div className="dc-head">
+        <h4>{(en ? MONTHS : MONTHS_BM)[m]} {y}</h4>
+        <div className="dc-nav">
+          <button type="button" className="dc-today" disabled={isThisMonth} onClick={() => setCal(startOf(''))}>{en ? 'Today' : 'Hari ini'}</button>
+          <button type="button" aria-label="Previous month" disabled={isThisMonth} onClick={() => move(-1)}>‹</button>
+          <button type="button" aria-label="Next month" onClick={() => move(1)}>›</button>
+        </div>
+      </div>
+      <div className="dc-grid">
+        {dow.map(d => <div className="dc-dow" key={d}>{d}</div>)}
+        {cells}
+      </div>
+      <div className="cal-legend dc-legend">
+        <span><i className="lg-avail"></i>{t('lg_avail')}</span>
+        <span><i className="lg-pending"></i>{t('lg_pending')}</span>
+        <span><i className="lg-booked"></i>{t('lg_booked')}</span>
+      </div>
+    </div>
+  )
+}
+
+/* ---------- time slots: 8:00 am – 10:00 pm, every 30 minutes ---------- */
+const SLOTS = []
+for (let h = 8; h <= 22; h++) for (const mm of [0, 30]) if (!(h === 22 && mm)) SLOTS.push(`${pad(h)}:${pad(mm)}`)
+const GROUPS = [
+  ['morning', s => s < '12:00'],
+  ['afternoon', s => s >= '12:00' && s < '17:00'],
+  ['evening', s => s >= '17:00'],
+]
+
+export function TimeSlots({ value, onChange }) {
+  const { lang } = useLang()
+  const en = lang === 'en'
+  const names = en
+    ? { morning: 'Morning', afternoon: 'Afternoon', evening: 'Evening' }
+    : { morning: 'Pagi', afternoon: 'Tengah hari', evening: 'Petang / Malam' }
+  return (
+    <div className="time-slots">
+      {GROUPS.map(([key, test]) => (
+        <div className="ts-group" key={key}>
+          <div className="ts-label">{names[key]}</div>
+          <div className="ts-grid">
+            {SLOTS.filter(test).map(s => (
+              <button type="button" key={s} className={s === value ? 'on' : ''} onClick={() => onChange(s)}>{fmtTime(s)}</button>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  )
+}
+
+/* ---------- date + time together, with a summary line ---------- */
+export default function DateTimePicker({ date, time, onDate, onTime }) {
+  const { lang, t } = useLang()
+  const en = lang === 'en'
+  return (
+    <div className="when-picker">
+      <div className="when-col">
+        <label>{t('f_date')}</label>
+        <DateCalendar value={date} onChange={onDate} />
+      </div>
+      <div className="when-col">
+        <label>{t('f_time')}</label>
+        <TimeSlots value={time} onChange={onTime} />
+        <div className={'when-summary' + (date && time ? ' ok' : '')}>
+          {date || time
+            ? <>{date ? fmtDate(date) : (en ? 'Pick a date' : 'Pilih tarikh')} · {time ? fmtTime(time) : (en ? 'pick a time' : 'pilih masa')}</>
+            : (en ? 'Pick a date and a start time' : 'Pilih tarikh dan masa mula')}
+        </div>
+      </div>
+    </div>
+  )
+}

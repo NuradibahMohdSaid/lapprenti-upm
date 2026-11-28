@@ -1,0 +1,404 @@
+/**
+ * server.js — Lapprenti UPM reservation system API (Express).
+ *
+ * Runs two ways:
+ *   - on your computer:  npm run build && npm start   ->  http://localhost:3000
+ *     (Express also serves the built website from dist/)
+ *   - on Vercel:  api/index.js exports this app as a serverless function for /api/*,
+ *     and Vercel serves the website itself.
+ *
+ * Data lives in PostgreSQL on Supabase (see db.js and prisma/schema.prisma) and sign-in uses
+ * Supabase Auth (see auth.js), so nothing
+ * here is kept in server memory between requests — Vercel may answer each request
+ * with a different copy of the server.
+ */
+require('./env');
+const express = require('express');
+const cors = require('cors');
+const path = require('path');
+
+const db = require('./db');
+const ai = require('./ai');
+const mailer = require('./mailer');
+const reminders = require('./reminders');
+const storage = require('./storage');
+const auth = require('./auth');
+
+const app = express();
+const PORT = process.env.PORT || 3000;
+
+app.use(cors());
+app.use(express.json({ limit: '5mb' }));   // room for a base64 event poster (Vercel's cap is 4.5 MB)
+// built website (local only — on Vercel these folders are not part of the function)
+const DIST = path.join(__dirname, '..', 'dist');
+app.use(express.static(DIST));
+app.use('/uploads', express.static(storage.LOCAL_DIR));   // posters saved locally when Supabase Storage is not set
+
+const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const sameEmail = email => ({ equals: String(email || '').trim(), mode: 'insensitive' });
+
+/* Express 4 does not catch errors in async routes — this passes them to the error handler */
+const wrap = fn => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
+
+/* =========================================================
+   SESSIONS — Supabase Auth access tokens (see auth.js)
+   The website sends "Authorization: Bearer <access token>"; Supabase says who it belongs to.
+========================================================= */
+const findAdmin = email => db.prisma.admin.findFirst({ where: { email: sameEmail(email) } });
+
+/* signed-in customer (or staff) — 401 when missing/expired */
+const requireUser = wrap(async (req, res, next) => {
+  const user = await auth.getUser(auth.tokenOf(req));
+  if (!user || !user.email) return res.status(401).json({ error: 'Please sign in again.' });
+  req.user = user;
+  next();
+});
+/* signed-in user when there is one, otherwise carry on as a guest */
+const optionalUser = wrap(async (req, res, next) => {
+  req.user = auth.tokenOf(req) ? await auth.getUser(auth.tokenOf(req)) : null;
+  next();
+});
+/* staff only: a valid session whose email is in the admins table */
+const requireAdmin = wrap(async (req, res, next) => {
+  const user = await auth.getUser(auth.tokenOf(req));
+  const admin = user && user.email && await findAdmin(user.email);
+  if (!admin) return res.status(401).json({ error: 'Unauthorized — admin login required.' });
+  req.admin = { id: admin.id, name: admin.name, email: admin.email };
+  next();
+});
+
+/* =========================================================
+   PUBLIC CATALOGUE
+========================================================= */
+app.get('/api/menu', wrap(async (req, res) => res.json(await db.all('menu'))));
+app.get('/api/event-types', wrap(async (req, res) => res.json(await db.all('eventTypes'))));
+app.get('/api/packages', wrap(async (req, res) => res.json(await db.all('packages'))));
+app.get('/api/meals', wrap(async (req, res) => res.json(await db.all('meals'))));
+app.get('/api/faq', wrap(async (req, res) => res.json(await db.all('faq'))));
+
+/* =========================================================
+   EVENTS  — public listing, detail and per-pax seat reservations
+========================================================= */
+/* event dates/times are Malaysia time */
+const myTime = (date, time) => new Date(`${date}T${time || '00:00'}:00+08:00`);
+const activeEventBookings = where => db.all('bookings', { kind: 'event', status: { not: 'cancelled' }, ...where });
+function withSeats(e, bookings) {
+  const taken = bookings.filter(b => b.eventId === e.id).reduce((s, b) => s + (parseInt(b.guests) || 0), 0);
+  return { ...e, seatsTaken: taken, seatsLeft: Math.max(0, (parseInt(e.seats) || 0) - taken) };
+}
+/* why reservations are closed, or '' when open */
+function closedReason(e, now = Date.now()) {
+  if (myTime(e.date, e.start) <= now) return 'over';
+  if (e.deadline && new Date(`${e.deadline}:00+08:00`) <= now) return 'deadline';
+  if (e.seatsLeft <= 0) return 'full';
+  return '';
+}
+app.get('/api/events', wrap(async (req, res) => {
+  const [events, bookings] = await Promise.all([db.all('events'), activeEventBookings()]);
+  const list = events.map(e => withSeats(e, bookings)).map(e => ({ ...e, closed: closedReason(e) }));
+  res.json(list.sort((a, b) => myTime(a.date, a.start) - myTime(b.date, b.start)));
+}));
+app.get('/api/events/:id', wrap(async (req, res) => {
+  const e = await db.find('events', req.params.id);
+  if (!e) return res.status(404).json({ error: 'Event not found.' });
+  const full = withSeats(e, await activeEventBookings({ eventId: e.id }));
+  res.json({ ...full, closed: closedReason(full) });
+}));
+app.post('/api/events/:id/reserve', requireUser, wrap(async (req, res) => {
+  const found = await db.find('events', req.params.id);
+  if (!found) return res.status(404).json({ error: 'Event not found.' });
+  const e = withSeats(found, await activeEventBookings({ eventId: found.id }));
+  const why = closedReason(e);
+  if (why) return res.status(400).json({ error: { over: 'This event has already started.', deadline: 'Reservations for this event have closed.', full: 'This event is fully booked.' }[why] });
+
+  const b = req.body || {};
+  const name = String(b.name || '').trim(), phone = String(b.phone || '').trim(), email = String(b.email || '').trim();
+  const guests = parseInt(b.guests);
+  if (!name || !phone) return res.status(400).json({ error: 'Name and phone number are required.' });
+  if (!EMAIL_RE.test(email)) return res.status(400).json({ error: 'Invalid email address.' });
+  if (!(guests >= 1)) return res.status(400).json({ error: 'Enter at least 1 guest.' });
+  if (guests > e.seatsLeft) return res.status(400).json({ error: `Only ${e.seatsLeft} seat(s) left.` });
+
+  // reserve_event_seats() (prisma/security.sql) locks the event row, re-counts the seats and
+  // inserts the booking in one step, so two people can never take the same last seats
+  try {
+    const booking = await db.reserveEventSeats({
+      eventId: e.id, guests, name, phone, email,
+      special: String(b.dietary || ''), payment: String(b.payment || 'qr'), account: req.user.email,
+    });
+    res.json({ ok: true, booking });
+  } catch (err) {
+    if (err.seatsLeft !== undefined) return res.status(400).json({ error: `Only ${err.seatsLeft} seat(s) left.` });
+    throw err;
+  }
+}));
+
+/* admin: save an uploaded poster (sent as a base64 data URL) and return its URL */
+const POSTER_MAX = 3 * 1024 * 1024;
+app.post('/api/admin/upload', requireAdmin, wrap(async (req, res) => {
+  const m = /^data:(image\/(png|jpe?g|webp|gif));base64,(.+)$/.exec((req.body || {}).dataUrl || '');
+  if (!m) return res.status(400).json({ error: 'Upload a PNG, JPG, WEBP or GIF image.' });
+  const buf = Buffer.from(m[3], 'base64');
+  if (buf.length > POSTER_MAX) return res.status(400).json({ error: 'Image must be 3 MB or smaller.' });
+  const url = await storage.savePoster(buf, m[2] === 'jpeg' ? 'jpg' : m[2], m[1]);
+  res.json({ url });
+}));
+
+/* =========================================================
+   AVAILABILITY  (mock Google Calendar)
+   GET /api/availability?year=2026&month=5   (month 0-indexed)
+========================================================= */
+app.get('/api/availability', wrap(async (req, res) => {
+  const year = parseInt(req.query.year);
+  const month = parseInt(req.query.month);
+  if (!(year > 2000) || !(month >= 0 && month <= 11)) return res.status(400).json({ error: 'year and month (0-11) are required.' });
+  const prefix = `${year}-${String(month + 1).padStart(2, '0')}-`;
+  const [overrides, bookings] = await Promise.all([
+    db.all('availabilityOverrides'),
+    db.all('bookings', { date: { startsWith: prefix }, status: { not: 'cancelled' } }),
+  ]);
+  const bookedDates = new Set(bookings.map(b => b.date));
+  const days = new Date(year, month + 1, 0).getDate();
+  const result = {};
+  for (let d = 1; d <= days; d++) {
+    const iso = prefix + String(d).padStart(2, '0');
+    if (overrides[iso]) { result[iso] = overrides[iso]; continue; }
+    if (bookedDates.has(iso)) { result[iso] = 'booked'; continue; }
+    // deterministic mock pattern so the calendar looks realistic
+    const r = (d * 7 + month * 3) % 9;
+    if (r === 0 || r === 4) result[iso] = 'booked';
+    else if (r === 2) result[iso] = 'pending';
+    else result[iso] = 'available';
+  }
+  res.json(result);
+}));
+
+/* =========================================================
+   AUTH  — Supabase Auth
+   customers: 6-digit email code · staff: email + password (stored hashed by Supabase)
+========================================================= */
+/* Supabase Auth errors carry the HTTP status to return */
+const authRoute = fn => wrap(async (req, res) => {
+  try { await fn(req, res); }
+  catch (e) {
+    if (e instanceof auth.AuthError) return res.status(e.status).json({ error: e.message });
+    throw e;
+  }
+});
+
+app.post('/api/auth/guest/send-otp', authRoute(async (req, res) => {
+  const email = String((req.body || {}).email || '').trim();
+  if (!email) return res.status(400).json({ error: 'Email address required.' });
+  if (!EMAIL_RE.test(email)) return res.status(400).json({ error: 'Invalid email address.' });
+  // staff email -> no code; the pop-up asks for the admin password instead
+  if (await findAdmin(email)) return res.json({ admin: true });
+  await auth.sendOtp(email);   // Supabase emails the code (via the SMTP set in the Supabase dashboard)
+  res.json({ sent: true, message: 'Code sent to your email.' });
+}));
+
+app.post('/api/auth/guest/verify', authRoute(async (req, res) => {
+  const { email, code } = req.body || {};
+  if (!email || !/^\d{6,10}$/.test(String(code || ''))) return res.status(400).json({ error: 'Enter the code from your email.' });
+  const { user, session } = await auth.verifyOtp(String(email).trim(), code);
+  res.json({ verified: true, user: { type: 'guest', email: user.email }, session });
+}));
+
+/* new access token from a refresh token (sessions last about an hour) */
+app.post('/api/auth/refresh', authRoute(async (req, res) => {
+  const { refresh_token } = req.body || {};
+  if (!refresh_token) return res.status(400).json({ error: 'refresh_token required.' });
+  res.json({ session: await auth.refresh(refresh_token) });
+}));
+
+app.post('/api/auth/logout', wrap(async (req, res) => {
+  const token = auth.tokenOf(req);
+  if (token) await auth.logout(token);
+  res.json({ ok: true });
+}));
+
+/* staff login: Supabase checks the password, our admins table says who is staff */
+app.post('/api/admin/login', authRoute(async (req, res) => {
+  const { email, password } = req.body || {};
+  const admin = email && await findAdmin(email);
+  if (!admin || !password) return res.status(401).json({ error: 'Invalid admin credentials.' });
+  const { session } = await auth.passwordLogin(admin.email, password);
+  res.json({ token: session.access_token, refresh_token: session.refresh_token, expires_at: session.expires_at,
+    admin: { id: admin.id, name: admin.name, email: admin.email } });
+}));
+
+/* =========================================================
+   AI MENU RECOMMENDATION
+   POST { theme } -> 3-course suggestion
+========================================================= */
+async function matchTheme(theme) {
+  const themes = await db.all('themes');
+  const s = (theme || '').toLowerCase();
+  for (const key of Object.keys(themes)) {
+    if (themes[key].match.some(w => s.includes(w))) return { key, ...themes[key] };
+  }
+  const key = themes.western ? 'western' : Object.keys(themes)[0];
+  return { key, ...themes[key] };
+}
+async function keywordRecommend(theme) {
+  const m = await matchTheme(theme);
+  return {
+    theme,
+    matched: m.key,
+    appetizer: { emoji: m.appetizer[0], name: m.appetizer[1], desc: m.appetizer[2] },
+    main: { emoji: m.main[0], name: m.main[1], desc: m.main[2] },
+    dessert: { emoji: m.dessert[0], name: m.dessert[1], desc: m.dessert[2] },
+    source: 'keyword'
+  };
+}
+app.post('/api/recommend', wrap(async (req, res) => {
+  const { theme } = req.body || {};
+  if (!theme) return res.status(400).json({ error: 'Theme required.' });
+  if (ai.aiEnabled()) {
+    try { return res.json(await ai.recommendMenu({ theme })); }
+    catch (e) { console.warn('AI recommend failed, using fallback:', e.message); }
+  }
+  res.json(await keywordRecommend(theme));
+}));
+
+/* =========================================================
+   RAG-STYLE CHATBOT
+   POST { message, lang } -> retrieves from FAQ/menu/events, generates reply
+========================================================= */
+async function keywordChat(message, L) {
+  const s = (message || '').toLowerCase();
+
+  // 1) retrieval over FAQ knowledge base
+  const faq = (await db.all('faq')).find(f => f.keywords.split(' ').some(k => k && s.includes(k)));
+
+  if (/upcoming|event|acara|happening/.test(s)) {
+    const list = (await db.all('events')).map(e => `• ${e.title} — ${e.date}, ${e.start}–${e.end} · ${e.venue} · RM${e.price}/pax`).join('\n');
+    return (L === 'en' ? 'Upcoming events:\n' : 'Acara akan datang:\n') + list;
+  }
+  if (/recommend|theme|tema|cadang|menu for|hawaii|malay|melayu|garden/.test(s)) {
+    const m = await matchTheme(s);
+    return L === 'en'
+      ? `Based on your theme I'd suggest: ${m.appetizer[1]} (appetizer), ${m.main[1]} (main) and ${m.dessert[1]} (dessert). Open "AI Menu Recommendation" to apply it.`
+      : `Berdasarkan tema anda: ${m.appetizer[1]} (pembuka), ${m.main[1]} (utama) dan ${m.dessert[1]} (pencuci mulut).`;
+  }
+  if (faq) return L === 'en' ? faq.answer_en : faq.answer_bm;
+  if (/menu|food|makan|hidang/.test(s)) {
+    return L === 'en'
+      ? 'Our à-la-carte menu spans starters, mains, desserts and beverages. Visit the Menu page for the full list.'
+      : 'Menu à-la-carte kami merangkumi pembuka, utama, pencuci mulut dan minuman. Lawati halaman Menu.';
+  }
+  if (/hello|hi|hai|salam|help|tolong/.test(s)) {
+    return L === 'en'
+      ? "Hi! I can help with availability, menus, event types, packages and bookings. What would you like to know?"
+      : 'Hai! Saya boleh bantu dengan ketersediaan, menu, acara dan tempahan.';
+  }
+  return L === 'en'
+    ? 'I pull answers from our menus, event calendar and FAQ. Could you rephrase, or reach our team at events@lapprenti-upm.my?'
+    : 'Saya ambil jawapan dari menu, kalendar dan FAQ. Cuba semula atau emel events@lapprenti-upm.my.';
+}
+
+app.post('/api/chat', wrap(async (req, res) => {
+  const { message, lang, history } = req.body || {};
+  const L = lang === 'bm' ? 'bm' : 'en';
+
+  let reply, source = 'keyword';
+  if (ai.aiEnabled()) {
+    try { reply = await ai.chatReply({ message, lang: L, history }); source = 'ai'; }
+    catch (e) { console.warn('AI chat failed, using fallback:', e.message); }
+  }
+  if (!reply) reply = await keywordChat(message, L);
+
+  // log the inquiry for the admin dashboard
+  await db.insert('inquiries', { question: String(message || ''), reply, lang: L, source, handled: false });
+  res.json({ reply, source });
+}));
+
+/* =========================================================
+   BOOKINGS
+========================================================= */
+app.post('/api/bookings', optionalUser, wrap(async (req, res) => {
+  const b = req.body || {};
+  if (!b.eventType || !b.packageId) return res.status(400).json({ error: 'Event type and package are required.' });
+  const pkg = await db.find('packages', b.packageId);
+  if (!pkg) return res.status(400).json({ error: 'That package is no longer available. Please pick another.' });
+  const booking = await db.insert('bookings', {
+    ref: 'LAP-' + Math.random().toString(36).slice(2, 7).toUpperCase(),
+    kind: 'hall', status: 'confirmed', total: pkg.price * (parseInt(b.guests) || 0),
+    eventType: b.eventType, eventName: b.eventName || '', date: b.date || '', time: b.time || '',
+    duration: b.duration || '', guests: b.guests || 0, special: b.special || '',
+    packageId: pkg.id, meal: b.meal || {},
+    customer: b.customer || {}, payment: b.payment || 'qr',
+    account: req.user ? req.user.email : '',   // the signed-in customer (from their Supabase session)
+  });
+  res.json({ ok: true, booking });
+}));
+/* the signed-in customer's own bookings (profile page) — matched by login email or contact email */
+app.get('/api/my-bookings', requireUser, wrap(async (req, res) => {
+  const email = req.user.email;   // from the session — you can only see your own bookings
+  res.json(await db.all('bookings', { OR: [{ account: sameEmail(email) }, { customerEmail: sameEmail(email) }] }));
+}));
+app.get('/api/bookings', requireAdmin, wrap(async (req, res) => res.json(await db.all('bookings'))));
+app.put('/api/bookings/:id', requireAdmin, wrap(async (req, res) => {
+  const updated = await db.update('bookings', req.params.id, req.body || {});
+  updated ? res.json(updated) : res.status(404).json({ error: 'Not found.' });
+}));
+
+/* =========================================================
+   ADMIN CRUD  (menu / events / packages / faq)
+========================================================= */
+['menu', 'events', 'packages', 'faq'].forEach(col => {
+  app.post(`/api/admin/${col}`, requireAdmin, wrap(async (req, res) => res.json(await db.insert(col, req.body || {}))));
+  app.put(`/api/admin/${col}/:id`, requireAdmin, wrap(async (req, res) => {
+    const u = await db.update(col, req.params.id, req.body || {});
+    u ? res.json(u) : res.status(404).json({ error: 'Not found.' });
+  }));
+  app.delete(`/api/admin/${col}/:id`, requireAdmin, wrap(async (req, res) => res.json({ deleted: await db.remove(col, req.params.id) })));
+});
+app.get('/api/admin/inquiries', requireAdmin, wrap(async (req, res) => res.json(await db.all('inquiries'))));
+app.get('/api/admin/stats', requireAdmin, wrap(async (req, res) => {
+  res.json(await db.dashboardStats());   // admin_dashboard_stats() in prisma/security.sql
+}));
+
+/* =========================================================
+   REMINDER EMAILS — Vercel Cron calls this once a day (see vercel.json).
+   Vercel sends "Authorization: Bearer <CRON_SECRET>" when CRON_SECRET is set.
+========================================================= */
+app.get('/api/cron/reminders', wrap(async (req, res) => {
+  const secret = process.env.CRON_SECRET;
+  if (secret && req.headers.authorization !== `Bearer ${secret}`) return res.status(401).json({ error: 'Unauthorized.' });
+  if (!mailer.mailEnabled()) return res.json({ sent: [], note: 'Email is not configured (GMAIL_USER / GMAIL_APP_PASSWORD).' });
+  res.json({ sent: await reminders.checkReminders({ db, mailer }) });
+}));
+
+/* unknown /api route -> JSON 404 (instead of the website's HTML) */
+app.use('/api', (req, res) => res.status(404).json({ error: 'Not found.' }));
+
+/* local: the admin page of the built site */
+app.get('/admin', (req, res) => res.sendFile(path.join(DIST, 'admin.html')));
+
+/* any error in a route -> JSON message (details only in the server log) */
+app.use((err, req, res, next) => {   // eslint-disable-line no-unused-vars
+  if (err.type === 'entity.too.large') return res.status(413).json({ error: 'That upload is too large.' });
+  console.error(`${req.method} ${req.originalUrl} failed:`, err.message);
+  res.status(500).json({ error: 'Server error — please try again.' });
+});
+
+module.exports = app;
+
+/* `npm start` / `npm run server` on your computer */
+if (require.main === module) {
+  app.listen(PORT, () => {
+    console.log(`\n  Lapprenti UPM running:`);
+    console.log(`   Customer  ->  http://localhost:${PORT}`);
+    console.log(`   Admin     ->  http://localhost:${PORT}/admin`);
+    console.log(`   Database  ->  ${process.env.DATABASE_URL ? 'Supabase PostgreSQL (DATABASE_URL)' : 'NOT SET — add DATABASE_URL to server/.env, then run npm run db:setup'}`);
+    console.log(`   Sign-in   ->  ${auth.authEnabled() ? 'Supabase Auth' : 'NOT SET — add SUPABASE_URL + SUPABASE_ANON_KEY to server/.env'}`);
+    console.log(`   Posters   ->  ${storage.storageEnabled() ? 'Supabase Storage' : 'saved on this computer (set SUPABASE_URL + SUPABASE_SERVICE_ROLE_KEY for Supabase Storage)'}`);
+    console.log(`   AI (Léa)  ->  ${ai.aiEnabled()
+      ? `ENABLED — Gemini ${process.env.GEMINI_MODEL || 'gemini-2.5-flash'}`
+      : 'offline fallback (set GEMINI_API_KEY in .env for real AI — free at aistudio.google.com/apikey)'}`);
+    console.log(`   Reminders ->  ${mailer.mailEnabled()
+      ? 'ON — emails customers the day before their event (checked every 15 min while running)'
+      : 'off (needs the same Gmail settings)'}\n`);
+    reminders.startReminders({ db, mailer });
+  });
+}

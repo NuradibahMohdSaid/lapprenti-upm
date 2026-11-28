@@ -1,0 +1,184 @@
+// schema.prisma — Lapprenti UPM database (PostgreSQL on Supabase)
+//
+// Create / update the tables and add the starting data with:  npm run db:setup
+// Every table has a `seq` column that only keeps rows in the order they were added.
+
+generator client {
+  provider      = "prisma-client-js"
+  binaryTargets = ["native", "rhel-openssl-3.0.x"] // "native" = your PC, rhel = Vercel
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL") // Supabase pooled connection (port 6543) — used by the app
+  directUrl = env("DIRECT_URL")   // Supabase session connection (port 5432) — used by db:setup
+}
+
+/* ---------- staff ----------
+   Who counts as staff. Their passwords live in Supabase Auth (stored hashed), not here:
+   an admin signs in with Supabase Auth, and the server checks their email is in this table. */
+model Admin {
+  id    String @id
+  email String @unique
+  name  String
+  seq   Int    @default(autoincrement())
+
+  @@map("admins")
+}
+
+/* ---------- catalogue (admin-editable) ---------- */
+model MenuItem {
+  id       String @id
+  category String // starters | mains | desserts | beverages
+  name     String
+  desc     String @default("")
+  price    Float  @default(0)
+  seq      Int    @default(autoincrement())
+
+  @@map("menu_items")
+}
+
+model EventType {
+  id   String @id
+  icon String @default("")
+  name String
+  desc String @default("")
+  seq  Int    @default(autoincrement())
+
+  @@map("event_types")
+}
+
+model Package {
+  id       String    @id
+  name     String
+  price    Float     @default(0)
+  featured Boolean   @default(false)
+  includes String[]
+  seq      Int       @default(autoincrement())
+  bookings Booking[]
+
+  @@map("packages")
+}
+
+/* 3-course meal choices for hall bookings */
+model Meal {
+  id     String @id
+  course String // appetizer | main | dessert | drinks
+  emoji  String @default("")
+  name   String
+  desc   String @default("")
+  seq    Int    @default(autoincrement())
+
+  @@map("meals")
+}
+
+/* public events with per-pax seats; dates/times are Malaysia time */
+model Event {
+  id          String    @id
+  title       String
+  organiser   String    @default("")
+  date        String // YYYY-MM-DD
+  start       String // HH:MM
+  end         String    @default("")
+  venue       String    @default("")
+  price       Float     @default(0)
+  seats       Int       @default(0)
+  deadline    String    @default("") // YYYY-MM-DDTHH:MM, empty = until it starts
+  poster      String    @default("")
+  description String    @default("")
+  menu        String    @default("") // one "Course: Dish" per line
+  contact     String    @default("")
+  seq         Int       @default(autoincrement())
+  bookings    Booking[]
+
+  @@map("events")
+}
+
+/* keyword themes for the offline menu recommender */
+model Theme {
+  key       String   @id
+  match     String[]
+  appetizer String[] // [emoji, name, description]
+  main      String[]
+  dessert   String[]
+  seq       Int      @default(autoincrement())
+
+  @@map("themes")
+}
+
+/* chatbot knowledge base */
+model Faq {
+  id        String @id
+  keywords  String
+  answer_en String @default("")
+  answer_bm String @default("")
+  seq       Int    @default(autoincrement())
+
+  @@map("faq")
+}
+
+/* ---------- transactions ---------- */
+/* hall bookings (kind = hall) and event seat reservations (kind = event) */
+model Booking {
+  id              String    @id
+  ref             String    @unique
+  kind            String    @default("hall") // hall | event
+  status          String    @default("confirmed") // confirmed | pending | cancelled
+  eventType       String    @default("") // hall bookings: birthday, corporate, other...
+  eventName       String    @default("")
+  eventId         String? // event reservations -> events.id
+  event           Event?    @relation(fields: [eventId], references: [id], onDelete: SetNull)
+  packageId       String? // hall bookings -> packages.id
+  package         Package?  @relation(fields: [packageId], references: [id], onDelete: SetNull)
+  date            String    @default("") // YYYY-MM-DD
+  time            String    @default("") // HH:MM
+  duration        String    @default("")
+  venue           String    @default("")
+  guests          Int       @default(0)
+  total           Float     @default(0)
+  special         String    @default("") // special requests / dietary needs
+  meal            Json? // chosen 3-course meal { appetizer, main, dessert, drinks }
+  payment         String    @default("qr") // qr | bank | journal | counter
+  account         String    @default("") // email of the signed-in user who booked
+  customerName    String    @default("")
+  customerPhone   String    @default("")
+  customerEmail   String    @default("")
+  customerIc      String    @default("")
+  customerCompany String    @default("")
+  customerJob     String    @default("")
+  customerBill    String    @default("")
+  reminderSent    DateTime?
+  createdAt       DateTime  @default(now())
+  seq             Int       @default(autoincrement())
+
+  @@index([date])
+  @@index([eventId])
+  @@index([account])
+  @@map("bookings")
+}
+
+/* chatbot questions, shown to the admin */
+model Inquiry {
+  id       String   @id
+  question String
+  reply    String   @default("")
+  lang     String   @default("en")
+  source   String   @default("keyword") // ai | keyword
+  handled  Boolean  @default(false)
+  at       DateTime @default(now())
+  seq      Int      @default(autoincrement())
+
+  @@map("inquiries")
+}
+
+/* manual hall status for a date, overriding the calendar */
+model AvailabilityOverride {
+  date   String @id // YYYY-MM-DD
+  status String // available | pending | booked
+  seq    Int    @default(autoincrement())
+
+  @@map("availability_overrides")
+}
+
+// Sign-in codes and passwords are handled by Supabase Auth (auth schema), not by these tables.
+// Row Level Security and database functions: see prisma/security.sql

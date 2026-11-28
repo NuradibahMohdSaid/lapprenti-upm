@@ -1,0 +1,14 @@
+{
+  "name": "Lapprenti UPM — Restaurant & Event Catering",
+  "short_name": "Lapprenti UPM",
+  "description": "Reserve the event hall, choose your 3-course menu, and plan your event at Lapprenti UPM.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#1c0a0c",
+  "theme_color": "#2a0f12",
+  "orientation": "portrait-primary",
+  "icons": [
+    { "src": "/icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

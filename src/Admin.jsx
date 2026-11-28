@@ -1,0 +1,527 @@
+/* Admin.jsx — Lapprenti UPM marketing-team dashboard (login gate + 7 views) */
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { staff } from './auth.js'
+
+const VIEWS = [
+  ['dashboard', '📊 Dashboard', 'Dashboard'],
+  ['bookings', '📅 Bookings', 'Booking Schedule'],
+  ['menu', '🍴 Menus & Prices', 'Menus & Prices'],
+  ['events', '🎟️ Events', 'Events'],
+  ['packages', '📦 Packages', 'Packages'],
+  ['faq', '🤖 Chatbot Knowledge', 'FAQ & Chatbot Knowledge'],
+  ['inquiries', '💬 Inquiries', 'Customer Inquiries'],
+]
+
+const inp = { border: '1px solid var(--line)', borderRadius: 6, padding: 6, fontFamily: "'Jost'" }
+
+export default function Admin() {
+  const [loggedIn, setLoggedIn] = useState(false)
+  const [adminName, setAdminName] = useState(() => staff.get()?.name || 'Marketing Team')
+  const [view, setView] = useState('dashboard')
+  const [email, setEmail] = useState('admin@lapprenti.upm.edu.my')
+  const [pass, setPass] = useState('admin123')
+  const [toastMsg, setToastMsg] = useState('')
+  const [toastOn, setToastOn] = useState(false)
+  const toastTimer = useRef(null)
+
+  const toast = useCallback(m => {
+    setToastMsg(m); setToastOn(true)
+    clearTimeout(toastTimer.current)
+    toastTimer.current = setTimeout(() => setToastOn(false), 2400)
+  }, [])
+
+  /* fetch with the staff's Supabase session (refreshed automatically); back to the login when it ends */
+  const api = useCallback(async (path, method = 'GET', body) => {
+    const res = await staff.authFetch(path, {
+      method,
+      headers: { 'Content-Type': 'application/json' },
+      body: body ? JSON.stringify(body) : undefined,
+    })
+    if (res.status === 401) { staff.set(null); setLoggedIn(false); toast('Your session ended — please sign in again') }
+    return res
+  }, [toast])
+
+  /* auto-resume an earlier session (e.g. after signing in from the customer pop-up) */
+  useEffect(() => {
+    if (!staff.get()) return
+    staff.authFetch('/api/admin/stats').then(r => {
+      if (r.ok) setLoggedIn(true)
+      else staff.set(null)
+    }).catch(() => {})
+  }, [])
+
+  const login = async () => {
+    const res = await fetch('/api/admin/login', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: email.trim(), password: pass }),
+    })
+    if (!res.ok) { toast('Invalid credentials'); return }
+    const json = await res.json()
+    staff.set({ access_token: json.token, refresh_token: json.refresh_token, expires_at: json.expires_at, name: json.admin.name })
+    setAdminName(json.admin.name)
+    setLoggedIn(true)
+  }
+  const logout = async () => { await staff.signOut(); location.reload() }
+
+  const delItem = async (col, id, reload) => {
+    if (!confirm('Delete this item?')) return
+    await api(`/api/admin/${col}/${id}`, 'DELETE')
+    toast('Deleted'); reload()
+  }
+
+  const title = VIEWS.find(v => v[0] === view)[2]
+  const props = { api, toast, delItem }
+
+  return (
+    <>
+      {!loggedIn && (
+        <div className="gate">
+          <div className="card">
+            <h1>Lapprenti UPM</h1>
+            <p className="sub">Marketing Team · Admin Dashboard</p>
+            <div className="hint">Demo login — admin@lapprenti.upm.edu.my / admin123</div>
+            <div className="field"><label>Email</label><input type="email" value={email} onChange={e => setEmail(e.target.value)} /></div>
+            <div className="field"><label>Password</label>
+              <input type="password" value={pass} onChange={e => setPass(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') login() }} /></div>
+            <button className="btn btn-solid" style={{ width: '100%', marginTop: 8 }} onClick={login}>Sign In</button>
+            <p style={{ marginTop: 18, fontSize: '.76rem' }}><a href="/" style={{ color: 'var(--brass-deep)' }}>← Back to customer site</a></p>
+          </div>
+        </div>
+      )}
+
+      <div className={'shell' + (loggedIn ? ' show' : '')}>
+        <aside className="side">
+          <div className="brand">LAPPRENTI<small>Admin Console</small></div>
+          <nav>
+            {VIEWS.map(([key, label]) => (
+              <a key={key} className={view === key ? 'on' : ''} onClick={() => setView(key)}>{label}</a>
+            ))}
+          </nav>
+          <button className="btn logout" onClick={logout}>Log Out</button>
+        </aside>
+
+        <div className="main">
+          <div className="top">
+            <h2>{title}</h2>
+            <div className="who">Signed in as <b>{adminName}</b></div>
+          </div>
+          {loggedIn && (
+            <section className="view show">
+              {view === 'dashboard' && <Dashboard {...props} />}
+              {view === 'bookings' && <Bookings {...props} />}
+              {view === 'menu' && <MenuView {...props} />}
+              {view === 'events' && <EventsView {...props} />}
+              {view === 'packages' && <PackagesView {...props} />}
+              {view === 'faq' && <FaqView {...props} />}
+              {view === 'inquiries' && <Inquiries {...props} />}
+            </section>
+          )}
+        </div>
+      </div>
+
+      <div className={'toast' + (toastOn ? ' show' : '')}>{toastMsg}</div>
+    </>
+  )
+}
+
+/* load a JSON list and give back a reload function */
+function useLoad(api, path) {
+  const [data, setData] = useState(null)
+  const [n, setN] = useState(0)
+  useEffect(() => {
+    let alive = true
+    api(path).then(r => r.json()).then(j => { if (alive) setData(j) }).catch(() => {})
+    return () => { alive = false }
+  }, [api, path, n])
+  return [data, () => setN(x => x + 1)]
+}
+
+/* ---------- dashboard ---------- */
+function Dashboard({ api }) {
+  const [s] = useLoad(api, '/api/admin/stats')
+  return (
+    <>
+      <div className="stats">
+        {s && (
+          <>
+            <div className="stat"><b>{s.totalBookings}</b><span>Total Bookings</span></div>
+            <div className="stat"><b>RM {s.revenue.toLocaleString()}</b><span>Revenue</span></div>
+            <div className="stat"><b>{s.inquiries}</b><span>Inquiries</span></div>
+            <div className="stat"><b>{s.menuItems}</b><span>Menu Items</span></div>
+          </>
+        )}
+      </div>
+      <div className="panel">
+        <h3>Welcome back</h3>
+        <p style={{ color: 'var(--muted)', fontSize: '.9rem' }}>Use the sidebar to manage bookings, update menus and prices, publish events, edit packages, and curate the chatbot's knowledge base. Every change is saved to the database and reflected on the customer site instantly.</p>
+      </div>
+    </>
+  )
+}
+
+/* ---------- bookings ---------- */
+function Bookings({ api, toast }) {
+  const [list, reload] = useLoad(api, '/api/bookings')
+  const setStatus = async (id, status) => {
+    await api('/api/bookings/' + id, 'PUT', { status })
+    toast('Booking ' + status); reload()
+  }
+  const rows = Array.isArray(list) ? list.slice().reverse() : []
+  return (
+    <div className="panel">
+      <h3>Booking Schedule <button className="btn btn-xs" onClick={reload}>Refresh</button></h3>
+      <table>
+        <thead><tr><th>Ref</th><th>Event</th><th>Date / Time</th><th>Guests</th><th>Package</th><th>Payment</th><th>Status</th><th>Actions</th></tr></thead>
+        <tbody>
+          {rows.map(b => (
+            <tr key={b.id}>
+              <td><b>{b.ref}</b></td>
+              <td>{b.kind === 'event' ? 'Event seats' : b.eventType}{b.eventName ? <><br /><small style={{ color: 'var(--muted)' }}>{b.eventName}</small></> : null}</td>
+              <td>{b.date || '—'} {b.time || ''}</td>
+              <td>{b.guests} pax</td>
+              <td>{b.kind === 'event' ? 'Per pax' : b.packageId} · RM {(b.total || 0).toLocaleString()}</td>
+              <td>{b.payment}</td>
+              <td><span className={'pill ' + b.status}>{b.status}</span></td>
+              <td className="actions">
+                {b.status !== 'confirmed' && <button className="btn btn-xs" onClick={() => setStatus(b.id, 'confirmed')}>Confirm</button>}
+                {b.status !== 'cancelled' && <button className="btn btn-xs btn-danger" onClick={() => setStatus(b.id, 'cancelled')}>Cancel</button>}
+              </td>
+            </tr>
+          ))}
+          {list && rows.length === 0 && (
+            <tr><td colSpan="8" style={{ textAlign: 'center', color: 'var(--muted)', padding: 30 }}>No bookings yet. Create one from the customer site.</td></tr>
+          )}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+/* ---------- menu ---------- */
+function MenuRow({ item, api, toast, onDelete }) {
+  const [name, setName] = useState(item.name)
+  const [desc, setDesc] = useState(item.desc)
+  const [price, setPrice] = useState(item.price)
+  const save = async () => {
+    await api('/api/admin/menu/' + item.id, 'PUT', { name, desc, price: parseFloat(price) })
+    toast('Menu item updated')
+  }
+  return (
+    <tr>
+      <td>{item.category}</td>
+      <td><input value={name} onChange={e => setName(e.target.value)} style={{ ...inp, width: '100%' }} /></td>
+      <td><input value={desc} onChange={e => setDesc(e.target.value)} style={{ ...inp, width: '100%' }} /></td>
+      <td><input type="number" value={price} onChange={e => setPrice(e.target.value)} style={{ ...inp, width: 80 }} /></td>
+      <td className="actions">
+        <button className="btn btn-xs" onClick={save}>Save</button>
+        <button className="btn btn-xs btn-danger" onClick={onDelete}>Delete</button>
+      </td>
+    </tr>
+  )
+}
+function MenuView({ api, toast, delItem }) {
+  const [items, reload] = useLoad(api, '/api/menu')
+  const [cat, setCat] = useState('starters')
+  const [name, setName] = useState('')
+  const [desc, setDesc] = useState('')
+  const [price, setPrice] = useState('')
+  const add = async () => {
+    if (!name) return toast('Enter a name')
+    await api('/api/admin/menu', 'POST', { category: cat, name, desc, price: parseFloat(price) || 0 })
+    setName(''); setDesc(''); setPrice('')
+    toast('Menu item added'); reload()
+  }
+  return (
+    <>
+      <div className="panel">
+        <h3>Add Menu Item</h3>
+        <div className="inline-edit">
+          <div className="field"><label>Category</label>
+            <select value={cat} onChange={e => setCat(e.target.value)}>
+              <option value="starters">Starters</option><option value="mains">Main Courses</option>
+              <option value="desserts">Desserts</option><option value="beverages">Beverages</option>
+            </select></div>
+          <div className="field"><label>Name</label><input placeholder="Dish name" value={name} onChange={e => setName(e.target.value)} /></div>
+          <div className="field"><label>Description</label><input placeholder="Short description" value={desc} onChange={e => setDesc(e.target.value)} /></div>
+          <div className="field"><label>Price (RM)</label><input type="number" style={{ width: 90 }} value={price} onChange={e => setPrice(e.target.value)} /></div>
+          <button className="btn btn-solid" onClick={add}>Add</button>
+        </div>
+      </div>
+      <div className="panel">
+        <h3>À la Carte Menu</h3>
+        <table>
+          <thead><tr><th>Category</th><th>Name</th><th>Description</th><th>Price</th><th>Actions</th></tr></thead>
+          <tbody>
+            {Array.isArray(items) && items.map(m => (
+              <MenuRow key={m.id} item={m} api={api} toast={toast} onDelete={() => delItem('menu', m.id, reload)} />
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  )
+}
+
+/* ---------- events ---------- */
+const EMPTY_EVENT = {
+  title: '', organiser: 'Lapprenti UPM', date: '', start: '12:00', end: '14:00', venue: '',
+  price: '', seats: '', deadline: '', description: '', menu: '', contact: '', poster: '',
+}
+const PAY = { qr: 'QR', bank: 'Bank transfer', counter: 'At counter' }
+
+/* who reserved seats for one event */
+function EventReservations({ list }) {
+  if (list.length === 0) return <p style={{ color: 'var(--muted)', padding: '6px 0' }}>No reservations yet.</p>
+  return (
+    <table className="sub-table">
+      <thead><tr><th>Ref</th><th>Name</th><th>Phone</th><th>Email</th><th>Pax</th><th>Dietary</th><th>Payment</th><th>Total</th><th>Status</th></tr></thead>
+      <tbody>
+        {list.map(b => (
+          <tr key={b.id}>
+            <td><b>{b.ref}</b></td><td>{b.customer?.name}</td><td>{b.customer?.phone}</td><td>{b.customer?.email}</td>
+            <td>{b.guests}</td><td>{b.special || '—'}</td><td>{PAY[b.payment] || b.payment}</td>
+            <td>RM {(b.total || 0).toLocaleString()}</td><td><span className={'pill ' + b.status}>{b.status}</span></td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )
+}
+
+function EventsView({ api, toast, delItem }) {
+  const [items, reload] = useLoad(api, '/api/events')
+  const [bookings] = useLoad(api, '/api/bookings')
+  const [f, setF] = useState(EMPTY_EVENT)
+  const [editing, setEditing] = useState(null)   // id of the event being edited
+  const [open, setOpen] = useState(null)         // id whose reservations are shown
+  const [uploading, setUploading] = useState(false)
+  const formRef = useRef(null)
+  const ch = k => e => setF(s => ({ ...s, [k]: e.target.value }))
+
+  /* poster: read the file, send it as a data URL, keep the returned link */
+  const upload = e => {
+    const file = e.target.files[0]
+    e.target.value = ''
+    if (!file) return
+    if (file.size > 3 * 1024 * 1024) return toast('Poster must be 3 MB or smaller')
+    const reader = new FileReader()
+    reader.onload = async () => {
+      setUploading(true)
+      try {
+        const res = await api('/api/admin/upload', 'POST', { dataUrl: reader.result })
+        const json = await res.json()
+        if (!res.ok) return toast(json.error || 'Upload failed')
+        setF(s => ({ ...s, poster: json.url }))
+        toast('Poster uploaded')
+      } finally { setUploading(false) }
+    }
+    reader.readAsDataURL(file)
+  }
+
+  const reset = () => { setEditing(null); setF(EMPTY_EVENT) }
+  const save = async () => {
+    if (!f.title.trim() || !f.date || !f.start) return toast('Enter the event name, date and start time')
+    if (!(Number(f.price) >= 0) || f.price === '') return toast('Enter the price per pax')
+    if (!(parseInt(f.seats) > 0)) return toast('Enter the number of seats')
+    if (f.deadline && f.deadline > `${f.date}T${f.start}`) return toast('The reservation deadline must be before the event starts')
+    const body = { ...f, title: f.title.trim(), price: Number(f.price), seats: parseInt(f.seats) }
+    const res = await api('/api/admin/events' + (editing ? '/' + editing : ''), editing ? 'PUT' : 'POST', body)
+    if (!res.ok) return toast('Could not save the event')
+    toast(editing ? 'Event updated' : 'Event published')
+    reset(); reload()
+  }
+  const edit = ev => {
+    setEditing(ev.id)
+    setF(Object.fromEntries(Object.keys(EMPTY_EVENT).map(k => [k, ev[k] ?? ''])))
+    formRef.current?.scrollIntoView({ behavior: 'smooth' })
+  }
+
+  const reservationsOf = id => (Array.isArray(bookings) ? bookings : []).filter(b => b.kind === 'event' && b.eventId === id).reverse()
+  const status = e => ({ over: 'Finished', deadline: 'Closed', full: 'Full' }[e.closed] || 'Open')
+
+  return (
+    <>
+      <div className="panel" ref={formRef}>
+        <h3>{editing ? 'Edit Event' : 'Publish Event'}{editing && <button className="btn btn-xs" onClick={reset}>Cancel edit</button>}</h3>
+        <div className="ev-form">
+          <div className="ev-poster-field">
+            {f.poster
+              ? <img src={f.poster} alt="Poster preview" />
+              : <div className="ev-poster-empty">No poster yet</div>}
+            <label className="btn btn-xs">
+              {uploading ? 'Uploading…' : f.poster ? 'Change poster' : 'Upload poster'}
+              <input type="file" accept="image/png,image/jpeg,image/webp,image/gif" hidden onChange={upload} disabled={uploading} />
+            </label>
+          </div>
+          <div className="ev-fields">
+            <div className="field wide"><label>Event name *</label><input placeholder="Lumière Garden Luncheon" value={f.title} onChange={ch('title')} /></div>
+            <div className="field wide"><label>Organiser</label><input placeholder="Lapprenti UPM or faculty name" value={f.organiser} onChange={ch('organiser')} /></div>
+            <div className="field"><label>Date *</label><input type="date" value={f.date} onChange={ch('date')} /></div>
+            <div className="field"><label>Start *</label><input type="time" value={f.start} onChange={ch('start')} /></div>
+            <div className="field"><label>End</label><input type="time" value={f.end} onChange={ch('end')} /></div>
+            <div className="field wide"><label>Venue</label><input placeholder="Lapprenti Restaurant, Food 6, UPM" value={f.venue} onChange={ch('venue')} /></div>
+            <div className="field"><label>Price per pax (RM) *</label><input type="number" min="0" value={f.price} onChange={ch('price')} /></div>
+            <div className="field"><label>Total seats *</label><input type="number" min="1" value={f.seats} onChange={ch('seats')} /></div>
+            <div className="field"><label>Reserve by</label><input type="datetime-local" value={f.deadline} onChange={ch('deadline')} /></div>
+            <div className="field wide"><label>Contact person</label><input placeholder="Farah · 019-892 2459" value={f.contact} onChange={ch('contact')} /></div>
+            <div className="field full"><label>Description</label><textarea rows="4" placeholder="You are warmly invited to…" value={f.description} onChange={ch('description')} /></div>
+            <div className="field full"><label>Menu — one course per line, as "Course: Dish"</label>
+              <textarea rows="5" placeholder={'Appetizer: Blooming Garden Nicoise Salad\nMain Course: Aromatic Chicken Roulade'} value={f.menu} onChange={ch('menu')} /></div>
+          </div>
+        </div>
+        <button className="btn btn-solid" style={{ marginTop: 14 }} onClick={save}>{editing ? 'Save Changes' : 'Publish Event'}</button>
+      </div>
+
+      <div className="panel">
+        <h3>All Events</h3>
+        <table>
+          <thead><tr><th>Poster</th><th>Event</th><th>Date / Time</th><th>Price</th><th>Seats</th><th>Status</th><th>Actions</th></tr></thead>
+          <tbody>
+            {Array.isArray(items) && items.map(e => {
+              const res = reservationsOf(e.id)
+              return [
+                <tr key={e.id}>
+                  <td>{e.poster ? <img className="ev-mini" src={e.poster} alt="" /> : '—'}</td>
+                  <td><b>{e.title}</b><br /><small style={{ color: 'var(--muted)' }}>{e.organiser}</small></td>
+                  <td>{e.date}<br /><small style={{ color: 'var(--muted)' }}>{e.start}{e.end ? '–' + e.end : ''}</small></td>
+                  <td>RM {e.price}</td>
+                  <td>{e.seatsTaken} / {e.seats}</td>
+                  <td><span className={'pill ' + (e.closed ? 'cancelled' : 'confirmed')}>{status(e)}</span></td>
+                  <td className="actions">
+                    <button className="btn btn-xs" onClick={() => edit(e)}>Edit</button>
+                    <button className="btn btn-xs" onClick={() => setOpen(open === e.id ? null : e.id)}>Reservations ({res.length})</button>
+                    <button className="btn btn-xs btn-danger" onClick={() => delItem('events', e.id, reload)}>Delete</button>
+                  </td>
+                </tr>,
+                open === e.id && (
+                  <tr key={e.id + '-res'} className="sub-row"><td colSpan="7"><EventReservations list={res} /></td></tr>
+                ),
+              ]
+            })}
+            {Array.isArray(items) && items.length === 0 && (
+              <tr><td colSpan="7" style={{ textAlign: 'center', color: 'var(--muted)', padding: 30 }}>No events yet. Publish one above.</td></tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </>
+  )
+}
+
+/* ---------- packages ---------- */
+function PackageRow({ item, api, toast }) {
+  const [price, setPrice] = useState(item.price)
+  const [inc, setInc] = useState(item.includes.join(', '))
+  const save = async () => {
+    await api('/api/admin/packages/' + item.id, 'PUT', {
+      price: parseFloat(price), includes: inc.split(',').map(s => s.trim()).filter(Boolean),
+    })
+    toast('Package updated')
+  }
+  return (
+    <tr>
+      <td><b>{item.name}</b></td>
+      <td><input type="number" value={price} onChange={e => setPrice(e.target.value)} style={{ ...inp, width: 80 }} /></td>
+      <td><input value={inc} onChange={e => setInc(e.target.value)} style={{ ...inp, width: '100%' }} /></td>
+      <td><button className="btn btn-xs" onClick={save}>Save</button></td>
+    </tr>
+  )
+}
+function PackagesView({ api, toast }) {
+  const [items] = useLoad(api, '/api/packages')
+  return (
+    <div className="panel">
+      <h3>Packages & Pricing</h3>
+      <table>
+        <thead><tr><th>Package</th><th>Price / pax</th><th>Includes (comma-separated)</th><th>Actions</th></tr></thead>
+        <tbody>
+          {Array.isArray(items) && items.map(p => <PackageRow key={p.id} item={p} api={api} toast={toast} />)}
+        </tbody>
+      </table>
+    </div>
+  )
+}
+
+/* ---------- FAQ / chatbot knowledge ---------- */
+function FaqRow({ item, api, toast, onDelete }) {
+  const [keywords, setKeywords] = useState(item.keywords)
+  const [en, setEn] = useState(item.answer_en)
+  const [bm, setBm] = useState(item.answer_bm || '')
+  const save = async () => {
+    await api('/api/admin/faq/' + item.id, 'PUT', { keywords, answer_en: en, answer_bm: bm })
+    toast('Knowledge updated — chatbot will use it instantly')
+  }
+  const ta = { ...inp, width: '100%', minHeight: 50 }
+  return (
+    <tr>
+      <td><input value={keywords} onChange={e => setKeywords(e.target.value)} style={{ ...inp, width: '100%' }} /></td>
+      <td><textarea value={en} onChange={e => setEn(e.target.value)} style={ta}></textarea></td>
+      <td><textarea value={bm} onChange={e => setBm(e.target.value)} style={ta}></textarea></td>
+      <td className="actions">
+        <button className="btn btn-xs" onClick={save}>Save</button>
+        <button className="btn btn-xs btn-danger" onClick={onDelete}>Delete</button>
+      </td>
+    </tr>
+  )
+}
+function FaqView({ api, toast, delItem }) {
+  const [items, reload] = useLoad(api, '/api/faq')
+  const [keys, setKeys] = useState('')
+  const [en, setEn] = useState('')
+  const [bm, setBm] = useState('')
+  const add = async () => {
+    if (!keys) return toast('Enter keywords')
+    await api('/api/admin/faq', 'POST', { keywords: keys, answer_en: en, answer_bm: bm })
+    setKeys(''); setEn(''); setBm('')
+    toast('FAQ added'); reload()
+  }
+  return (
+    <>
+      <div className="panel">
+        <h3>Add Chatbot Knowledge</h3>
+        <div className="inline-edit">
+          <div className="field" style={{ flex: 1 }}><label>Trigger keywords (space-separated)</label><input placeholder="parking location map" value={keys} onChange={e => setKeys(e.target.value)} /></div>
+          <div className="field" style={{ flex: 1 }}><label>Answer (EN)</label><textarea value={en} onChange={e => setEn(e.target.value)}></textarea></div>
+          <div className="field" style={{ flex: 1 }}><label>Answer (BM)</label><textarea value={bm} onChange={e => setBm(e.target.value)}></textarea></div>
+          <button className="btn btn-solid" onClick={add}>Add</button>
+        </div>
+      </div>
+      <div className="panel">
+        <h3>Knowledge Base</h3>
+        <table>
+          <thead><tr><th>Keywords</th><th>Answer (EN)</th><th>Answer (BM)</th><th>Actions</th></tr></thead>
+          <tbody>
+            {Array.isArray(items) && items.map(f => (
+              <FaqRow key={f.id} item={f} api={api} toast={toast} onDelete={() => delItem('faq', f.id, reload)} />
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  )
+}
+
+/* ---------- inquiries (chatbot log) ---------- */
+function Inquiries({ api }) {
+  const [items, reload] = useLoad(api, '/api/admin/inquiries')
+  const rows = Array.isArray(items) ? items.slice().reverse() : []
+  return (
+    <div className="panel">
+      <h3>Customer Inquiries (Chatbot Log) <button className="btn btn-xs" onClick={reload}>Refresh</button></h3>
+      <table>
+        <thead><tr><th>When</th><th>Lang</th><th>Question</th><th>Bot Reply</th></tr></thead>
+        <tbody>
+          {rows.map(q => (
+            <tr key={q.id}>
+              <td>{new Date(q.at).toLocaleString()}</td><td>{q.lang.toUpperCase()}</td><td>{q.question}</td>
+              <td style={{ color: 'var(--muted)' }}>{q.reply}</td>
+            </tr>
+          ))}
+          {items && rows.length === 0 && (
+            <tr><td colSpan="4" style={{ textAlign: 'center', color: 'var(--muted)', padding: 30 }}>No chatbot inquiries yet. Try asking Léa on the customer site.</td></tr>
+          )}
+        </tbody>
+      </table>
+    </div>
+  )
+}
