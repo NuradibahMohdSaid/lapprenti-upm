@@ -1,5 +1,5 @@
 /* sw.js — offline cache for the Lapprenti UPM PWA (Vite build) */
-const CACHE = 'lapprenti-v5';
+const CACHE = 'lapprenti-v6';   // bump to clear old copies on every phone/browser
 // Vite gives JS/CSS hashed names, so only the fixed files are listed here;
 // the built JS/CSS are cached automatically the first time they are loaded.
 const ASSETS = [
@@ -58,8 +58,11 @@ self.addEventListener('fetch', e => {
   // static files (hashed JS/CSS, fonts, icons): cache-first
   e.respondWith(
     caches.match(e.request).then(hit => hit || fetch(e.request).then(res => {
-      const copy = res.clone();
-      caches.open(CACHE).then(c => c.put(e.request, copy)).catch(() => {});
+      // only keep real files: a 404 or an error page must not be saved and served forever
+      if (res.ok && res.type === 'basic') {
+        const copy = res.clone();
+        caches.open(CACHE).then(c => c.put(e.request, copy)).catch(() => {});
+      }
       return res;
     }))
   );
