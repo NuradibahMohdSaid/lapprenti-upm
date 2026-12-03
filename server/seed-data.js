@@ -33,9 +33,9 @@ function seedData() {
 
     // --- reservation event types (Event Info step) ---
     eventTypes: [
-      { id: 'birthday', icon: '🎂', name: 'Birthday Celebration', desc: 'Celebrate your special day with your loved ones.' },
-      { id: 'engagement', icon: '💍', name: 'Engagement Ceremony', desc: 'Celebrate your engagement in a beautiful setting.' },
-      { id: 'corporate', icon: '💼', name: 'Corporate Event', desc: 'Host your company event with full presentation.' }
+      { id: 'birthday', icon: '', name: 'Birthday Celebration', desc: 'Celebrate your special day with your loved ones.' },
+      { id: 'engagement', icon: '', name: 'Engagement Ceremony', desc: 'Celebrate your engagement in a beautiful setting.' },
+      { id: 'corporate', icon: '', name: 'Corporate Event', desc: 'Host your company event with full presentation.' }
     ],
 
     // --- packages (Package step) ---
@@ -48,24 +48,24 @@ function seedData() {
     // --- 3-course meal options (Meal step) ---
     meals: {
       appetizer: [
-        { id: 'a1', emoji: '🥗', name: 'Caesar Salad', desc: 'Romaine, parmesan, caesar dressing' },
-        { id: 'a2', emoji: '🍲', name: 'Mushroom Soup', desc: 'Creamy mushroom, garlic bread' },
-        { id: 'a3', emoji: '🥖', name: 'Garlic Bread', desc: 'Toasted, herb butter' }
+        { id: 'a1', emoji: '', name: 'Caesar Salad', desc: 'Romaine, parmesan, caesar dressing' },
+        { id: 'a2', emoji: '', name: 'Mushroom Soup', desc: 'Creamy mushroom, garlic bread' },
+        { id: 'a3', emoji: '', name: 'Garlic Bread', desc: 'Toasted, herb butter' }
       ],
       main: [
-        { id: 'b1', emoji: '🍗', name: 'Grilled Chicken', desc: 'Herb-marinated, roast veg' },
-        { id: 'b2', emoji: '🍝', name: 'Beef Lasagna', desc: 'Layered pasta, rich ragu' },
-        { id: 'b3', emoji: '🍛', name: 'Nasi Minyak Ayam', desc: 'Ghee rice, ayam masak merah' }
+        { id: 'b1', emoji: '', name: 'Grilled Chicken', desc: 'Herb-marinated, roast veg' },
+        { id: 'b2', emoji: '', name: 'Beef Lasagna', desc: 'Layered pasta, rich ragu' },
+        { id: 'b3', emoji: '', name: 'Nasi Minyak Ayam', desc: 'Ghee rice, ayam masak merah' }
       ],
       dessert: [
-        { id: 'c1', emoji: '🍮', name: 'Creme Brulee', desc: 'Vanilla custard, caramel' },
-        { id: 'c2', emoji: '🍫', name: 'Chocolate Fondant', desc: 'Molten centre' },
-        { id: 'c3', emoji: '🧁', name: 'Kuih Assortment', desc: 'Traditional Malay sweets' }
+        { id: 'c1', emoji: '', name: 'Creme Brulee', desc: 'Vanilla custard, caramel' },
+        { id: 'c2', emoji: '', name: 'Chocolate Fondant', desc: 'Molten centre' },
+        { id: 'c3', emoji: '', name: 'Kuih Assortment', desc: 'Traditional Malay sweets' }
       ],
       drinks: [
-        { id: 'd1', emoji: '🥤', name: 'Soft Drinks', desc: 'Assorted carbonated' },
-        { id: 'd2', emoji: '🧃', name: 'Fruit Juice', desc: 'Orange / apple / mango' },
-        { id: 'd3', emoji: '🍵', name: 'Teh Tarik', desc: 'Pulled milk tea' }
+        { id: 'd1', emoji: '', name: 'Soft Drinks', desc: 'Assorted carbonated' },
+        { id: 'd2', emoji: '', name: 'Fruit Juice', desc: 'Orange / apple / mango' },
+        { id: 'd3', emoji: '', name: 'Teh Tarik', desc: 'Pulled milk tea' }
       ]
     },
 
@@ -75,11 +75,11 @@ function seedData() {
 
     // --- AI menu recommendation themes (theme -> 3 dishes) ---
     themes: {
-      malay:    { match: ['malay','melayu','tradition','local','kampung'], appetizer:['🥗','Kerabu Mangga','Spiced green mango salad'], main:['🍛','Nasi Minyak & Ayam Masak Merah','Fragrant ghee rice, spiced chicken'], dessert:['🧁','Kuih Melayu Assortment','Traditional Malay sweets'] },
-      hawaiian: { match: ['hawaii','tropical','beach','island'], appetizer:['🍍','Grilled Pineapple Skewers','Charred pineapple, chili-lime'], main:['🍗','Huli Huli Chicken','Sweet-savoury glazed chicken'], dessert:['🥥','Coconut Haupia Pudding','Silky coconut dessert'] },
-      western:  { match: ['west','european','fine','steak','formal dinner'], appetizer:['🥗','Caesar Salad','Romaine, parmesan, croutons'], main:['🥩','Beef Wellington','Tenderloin, mushroom duxelles'], dessert:['🍫','Chocolate Fondant','Molten centre, vanilla ice cream'] },
-      corporate:{ match: ['corporate','business','office','formal','meeting'], appetizer:['🍲','Mushroom Soup','Creamy, elegant starter'], main:['🐟','Grilled Salmon','Lemon butter, seasonal greens'], dessert:['🍮','Creme Brulee','Refined caramel custard'] },
-      garden:   { match: ['garden','outdoor','nature','brunch'], appetizer:['🥗','Garden Greens','Fresh leaves, citrus vinaigrette'], main:['🍝','Mushroom Risotto','Creamy, herb-forward'], dessert:['🍓','Berry Cheesecake','Light, fruit-topped'] }
+      malay:    { match: ['malay','melayu','tradition','local','kampung'], appetizer:['','Kerabu Mangga','Spiced green mango salad'], main:['','Nasi Minyak & Ayam Masak Merah','Fragrant ghee rice, spiced chicken'], dessert:['','Kuih Melayu Assortment','Traditional Malay sweets'] },
+      hawaiian: { match: ['hawaii','tropical','beach','island'], appetizer:['','Grilled Pineapple Skewers','Charred pineapple, chili-lime'], main:['','Huli Huli Chicken','Sweet-savoury glazed chicken'], dessert:['','Coconut Haupia Pudding','Silky coconut dessert'] },
+      western:  { match: ['west','european','fine','steak','formal dinner'], appetizer:['','Caesar Salad','Romaine, parmesan, croutons'], main:['','Beef Wellington','Tenderloin, mushroom duxelles'], dessert:['','Chocolate Fondant','Molten centre, vanilla ice cream'] },
+      corporate:{ match: ['corporate','business','office','formal','meeting'], appetizer:['','Mushroom Soup','Creamy, elegant starter'], main:['','Grilled Salmon','Lemon butter, seasonal greens'], dessert:['','Creme Brulee','Refined caramel custard'] },
+      garden:   { match: ['garden','outdoor','nature','brunch'], appetizer:['','Garden Greens','Fresh leaves, citrus vinaigrette'], main:['','Mushroom Risotto','Creamy, herb-forward'], dessert:['','Berry Cheesecake','Light, fruit-topped'] }
     },
 
     // --- FAQ / chatbot knowledge base (admin-editable) ---

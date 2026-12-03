@@ -93,12 +93,12 @@ export default function EventPage({ eventId, user, go, toast, openLogin, onReser
               </div>
               <h2>{ev.title}</h2>
               <ul className="ev-facts">
-                <li><span>📅</span>{fmtDate(ev.date)}</li>
-                <li><span>🕛</span>{fmtTime(ev.start)}{ev.end ? ' – ' + fmtTime(ev.end) : ''}</li>
-                {ev.venue && <li><span>📍</span>{ev.venue}</li>}
-                <li><span>💵</span>RM{ev.price} {t('per_pax')}</li>
-                {ev.deadline && <li><span>📌</span>{t('ev_reserve_by')} {fmtDate(ev.deadline.slice(0, 10))}, {fmtTime(ev.deadline.slice(11, 16))}</li>}
-                {ev.contact && <li><span>☎️</span>{ev.contact}</li>}
+                <li><span>{t('sm_date')}</span>{fmtDate(ev.date)}</li>
+                <li><span>{t('ev_time')}</span>{fmtTime(ev.start)}{ev.end ? ' – ' + fmtTime(ev.end) : ''}</li>
+                {ev.venue && <li><span>{t('ev_venue')}</span>{ev.venue}</li>}
+                <li><span>{t('ev_price')}</span>RM{ev.price} {t('per_pax')}</li>
+                {ev.deadline && <li><span>{t('ev_reserve_by')}</span>{fmtDate(ev.deadline.slice(0, 10))}, {fmtTime(ev.deadline.slice(11, 16))}</li>}
+                {ev.contact && <li><span>{t('ev_contact')}</span>{ev.contact}</li>}
               </ul>
               {ev.description && <p className="ev-desc">{ev.description}</p>}
             </div>
@@ -117,7 +117,6 @@ export default function EventPage({ eventId, user, go, toast, openLogin, onReser
           <aside className="ev-card reserve-card">
             {done ? (
               <div className="ev-done">
-                <div className="ev-done-ic">✓</div>
                 <h3>{t('ev_reserved')}</h3>
                 <p>{done.guests} × RM{ev.price} = <b>RM{done.total}</b></p>
                 <p className="ref">{t('ref_no')} <b>{done.ref}</b></p>

@@ -31,8 +31,8 @@ export default function Chatbot() {
     if (next && !started.current) {
       started.current = true
       botSay(en
-        ? "Hello! I'm Léa, the Lapprenti assistant. Ask me about availability, menus, events, packages or anything else. ✦"
-        : 'Hai! Saya Léa, pembantu Lapprenti. Tanya tentang ketersediaan, menu, acara atau pakej. ✦')
+        ? "Hello! I'm Léa, the Lapprenti assistant. Ask me about availability, menus, events, packages or anything else."
+        : 'Hai! Saya Léa, pembantu Lapprenti. Tanya tentang ketersediaan, menu, acara atau pakej.')
     }
   }
 
@@ -60,12 +60,12 @@ export default function Chatbot() {
 
   return (
     <>
-      <button className="chat-fab" onClick={toggle}>💬</button>
+      <button className="chat-fab" onClick={toggle}>{en ? 'Chat' : 'Sembang'}</button>
       <div className={'chat-panel' + (open ? ' show' : '')}>
         <div className="chat-top">
           <div className="av">L</div>
           <div><h4>Léa</h4><small><i></i><span>{t('ai_assistant')}</span></small></div>
-          <button style={{ marginLeft: 'auto', background: 'none', border: 'none', color: 'var(--brass-soft)', cursor: 'pointer', fontSize: '1.1rem' }} onClick={toggle}>✕</button>
+          <button style={{ marginLeft: 'auto', background: 'none', border: 'none', color: 'var(--brass-soft)', cursor: 'pointer', fontSize: '.8rem', letterSpacing: '.1em', textTransform: 'uppercase' }} onClick={toggle}>{en ? 'Close' : 'Tutup'}</button>
         </div>
         <div className="chat-body" ref={bodyRef}>
           {msgs.map((m, i) => <div key={i} className={'msg ' + m.who}>{m.text}</div>)}
@@ -81,7 +81,7 @@ export default function Chatbot() {
           <input placeholder="Ask anything…" value={input}
             onChange={e => setInput(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter') send() }} />
-          <button onClick={() => send()}>➤</button>
+          <button onClick={() => send()}>{en ? 'Send' : 'Hantar'}</button>
         </div>
       </div>
     </>

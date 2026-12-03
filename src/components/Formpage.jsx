@@ -25,14 +25,39 @@ export default function Formpage({ R, setR, data, user, toast, onScrollToWizard,
   const customEvent = (R.customEvent || '').trim()
   const eventReady = isOther ? !!customEvent : !!R.eventType
 
-  const gotoStep = i => { if (i <= R.step || eventReady) set({ step: i, booking: null }) }
+  /* what is still missing before the customer may leave a step ('' = nothing) */
+  const stepProblem = step => {
+    if (step === 0) {
+      if (!R.eventType) return en ? 'Please choose an event type' : 'Sila pilih jenis acara'
+      if (!eventReady) return en ? 'Please type your event' : 'Sila taip acara anda'
+      if (!R.date) return en ? 'Please pick an event date' : 'Sila pilih tarikh acara'
+      if (!R.time) return en ? 'Please pick a start time' : 'Sila pilih masa mula'
+      if (!(parseInt(R.guests) >= 10)) return en ? 'Please enter at least 10 guests' : 'Sila masukkan sekurang-kurangnya 10 tetamu'
+    }
+    if (step === 3) {
+      if (!customer.name.trim()) return en ? 'Please enter your name' : 'Sila masukkan nama anda'
+      if (!customer.phone.trim()) return en ? 'Please enter your phone number' : 'Sila masukkan nombor telefon anda'
+      if (!/^\S+@\S+\.\S+$/.test(customer.email.trim())) return en ? 'Please enter a valid email' : 'Sila masukkan e-mel yang sah'
+    }
+    return ''
+  }
+  /* jumping ahead with the step bar must pass the same checks as Next */
+  const gotoStep = i => {
+    if (i > R.step) {
+      for (let s = R.step; s < i; s++) {
+        const problem = stepProblem(s)
+        if (problem) { toast(problem); if (s !== R.step) set({ step: s }); return }
+      }
+    }
+    set({ step: i, booking: null })
+  }
   const wizBack = () => {
     if (R.step === 0) { if (R.eventType) set({ eventType: null }) }
     else set({ step: R.step - 1 })
   }
   const wizNext = () => {
-    if (R.step === 0 && !R.eventType) { toast(en ? 'Please choose an event type' : 'Sila pilih jenis acara'); return }
-    if (R.step === 0 && !eventReady) { toast(en ? 'Please type your event' : 'Sila taip acara anda'); return }
+    const problem = stepProblem(R.step)
+    if (problem) { toast(problem); return }
     if (R.step < 4) set({ step: R.step + 1 })
   }
 
@@ -56,6 +81,10 @@ export default function Formpage({ R, setR, data, user, toast, onScrollToWizard,
   }
 
   const confirmBooking = async () => {
+    for (let s = 0; s < 4; s++) {
+      const problem = stepProblem(s)
+      if (problem) { toast(problem); set({ step: s }); return }
+    }
     const payload = {
       eventType: isOther ? customEvent : R.eventType, eventName: R.eventName, date: R.date, time: R.time, duration: R.duration,
       guests: R.guests, special: R.special, packageId: R.pkgId,
@@ -91,7 +120,7 @@ export default function Formpage({ R, setR, data, user, toast, onScrollToWizard,
           <div className="type-grid">
             {data.eventTypes.map(e => (
               <div className="type-card" key={e.id} onClick={() => set({ eventType: e.id })}>
-                <div className="ic">{e.icon}</div><h4>{e.name}</h4><p>{e.desc}</p>
+                <h4>{e.name}</h4><p>{e.desc}</p>
               </div>
             ))}
           </div>
@@ -150,7 +179,7 @@ export default function Formpage({ R, setR, data, user, toast, onScrollToWizard,
     return (
       <>
         <div className="wiz-q">{t('q_meal')}</div>
-        <div style={{ textAlign: 'center', marginBottom: 18 }}><button className="btn btn-sm" onClick={openAi}>✦ {t('ai_menu_rec')}</button></div>
+        <div style={{ textAlign: 'center', marginBottom: 18 }}><button className="btn btn-sm" onClick={openAi}>{t('ai_menu_rec')}</button></div>
         <div className="meal-tabs">
           {tabs.map(k => <button key={k} className={mealTab === k ? 'on' : ''} onClick={() => set({ mealTab: k })}>{lbl[k]}</button>)}
         </div>
@@ -158,7 +187,7 @@ export default function Formpage({ R, setR, data, user, toast, onScrollToWizard,
         <div className="meal-cards">
           {dishes.map((d, i) => (
             <div key={d.id || d.name} className={'dish' + (R.meal[mealTab] === i ? ' sel' : '')} onClick={() => set({ meal: { ...R.meal, [mealTab]: i } })}>
-              <div className="em">{d.emoji}</div><h4>{d.name}</h4><p>{d.desc}</p><div className="radio"></div>
+              <h4>{d.name}</h4><p>{d.desc}</p><div className="radio"></div>
             </div>
           ))}
         </div>
@@ -200,7 +229,7 @@ export default function Formpage({ R, setR, data, user, toast, onScrollToWizard,
     return <svg viewBox="0 0 143 143" width="140" height="140">{rects}</svg>
   }
   const stepPayment = () => {
-    const pm = [['qr', '💳', t('pay_qr')], ['bank', '🏦', t('pay_bank')], ['journal', '📑', t('pay_journal')]]
+    const pm = [['qr', t('pay_qr')], ['bank', t('pay_bank')], ['journal', t('pay_journal')]]
     return (
       <>
         <div className="wiz-q">{t('q_payment')}</div>
@@ -216,7 +245,7 @@ export default function Formpage({ R, setR, data, user, toast, onScrollToWizard,
         <div className="pay-methods">
           {pm.map(p => (
             <div key={p[0]} className={'pay-opt' + (R.payment === p[0] ? ' sel' : '')} onClick={() => set({ payment: p[0] })}>
-              <div className="em">{p[1]}</div><h4>{p[2]}</h4>
+              <h4>{p[1]}</h4>
             </div>
           ))}
         </div>
@@ -243,7 +272,7 @@ export default function Formpage({ R, setR, data, user, toast, onScrollToWizard,
         )}
         <div className="wiz-nav">
           <button className="btn btn-ghost" onClick={wizBack}>‹ {t('back')}</button>
-          <button className="btn btn-solid" onClick={confirmBooking}>{t('confirm_booking')} ✓</button>
+          <button className="btn btn-solid" onClick={confirmBooking}>{t('confirm_booking')}</button>
         </div>
       </>
     )
@@ -252,7 +281,6 @@ export default function Formpage({ R, setR, data, user, toast, onScrollToWizard,
   /* ---------- confirmation ---------- */
   const confirmation = () => (
     <div className="confirm">
-      <div className="seal">✓</div>
       <h2>{t('confirmed')}</h2>
       <div className="ref">{t('ref_no')}: {R.booking.ref}</div>
       <p style={{ maxWidth: 420, margin: '0 auto', color: 'var(--muted)' }}>{t('confirm_msg')}</p>
@@ -291,7 +319,7 @@ export default function Formpage({ R, setR, data, user, toast, onScrollToWizard,
             const cls = R.booking ? 'done' : i === R.step ? 'active' : i < R.step ? 'done' : ''
             return (
               <div key={k} className={'step ' + cls} onClick={() => gotoStep(i)}>
-                <div className="num">{i < R.step ? '✓' : i + 1}</div><span>{t(k)}</span>
+                <div className="num">{i + 1}</div><span>{t(k)}</span>
               </div>
             )
           })}

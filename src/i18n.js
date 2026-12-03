@@ -66,7 +66,7 @@ export const I18N = {
   cancelled:["Cancelled","Dibatalkan"],verified_acc:["Email verified","Emel disahkan"],
   logout:["Log Out","Log Keluar"],signed_out:["Signed out","Berjaya log keluar"],
   ev_back:["Back to events","Kembali ke acara"],ev_not_found:["This event is no longer available.","Acara ini tidak lagi tersedia."],ev_none:["No upcoming events right now — check back soon.","Tiada acara akan datang buat masa ini."],
-  ev_by:["By","Oleh"],ev_seats_left:["seats left","tempat lagi"],ev_reserve_by:["Reserve by","Tempah sebelum"],ev_menu:["Menu","Menu"],ev_max:["max","maks"],
+  ev_by:["By","Oleh"],ev_seats_left:["seats left","tempat lagi"],ev_reserve_by:["Reserve by","Tempah sebelum"],ev_time:["Time","Masa"],ev_venue:["Venue","Tempat"],ev_price:["Price","Harga"],ev_contact:["Contact","Hubungi"],ev_menu:["Menu","Menu"],ev_max:["max","maks"],
   ev_reserve_title:["Reserve your seats","Tempah tempat anda"],ev_dietary:["Dietary needs (optional)","Keperluan diet (pilihan)"],ev_dietary_ph:["No nuts, vegetarian","Tiada kacang, vegetarian"],
   ev_pay_counter:["Pay at Counter","Bayar di Kaunter"],ev_confirm:["Confirm Reservation","Sahkan Tempahan"],ev_login_confirm:["Sign In to Reserve","Log Masuk untuk Tempah"],
   ev_login_note:["Sign in with your email first, so the reservation appears in My Bookings.","Log masuk dengan emel dahulu supaya tempahan muncul dalam Tempahan Saya."],

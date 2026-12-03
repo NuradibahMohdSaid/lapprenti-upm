@@ -369,7 +369,7 @@ function Contact({ toast }) {
         <div className="about-wrap" style={{ alignItems: 'flex-start' }}>
           <div className="about-text">
             <h3 style={{ fontSize: '1.7rem' }}>{t('contacts')}</h3>
-            <p style={{ marginTop: 10 }}>📞 +60 3-1234 5678<br />✉️ events@lapprenti-upm.my<br />📍 Faculty of Hospitality, UPM Serdang, Selangor</p>
+            <p style={{ marginTop: 10 }}>+60 3-1234 5678<br />events@lapprenti-upm.my<br />Faculty of Hospitality, UPM Serdang, Selangor</p>
             <h3 style={{ fontSize: '1.7rem', marginTop: 26 }}>{t('working_hours')}</h3>
             <p style={{ marginTop: 10 }}>
               <span>{t('mon_thu')}</span>: 10am – 9pm<br />

@@ -252,7 +252,7 @@ async function keywordRecommend(theme) {
   const score = d => words.filter(w => `${d.name} ${d.desc}`.toLowerCase().includes(w)).length;
   const pick = course => {
     const list = options[course];
-    if (!list.length) return { emoji: '🍽️', name: '—', desc: '' };
+    if (!list.length) return { name: '—', desc: '' };
     return list.reduce((best, d) => (score(d) > score(best) ? d : best), list[0]);
   };
   return {
@@ -285,7 +285,7 @@ async function keywordChat(message, L) {
   // 0) a date in the question -> answer from the calendar (past dates are flagged)
   const checked = await ai.checkDates(message);
   if (checked.length) {
-    const word = { available: en ? 'available ✅' : 'tersedia ✅', pending: en ? 'on hold (pending) ⏳' : 'ditahan (menunggu) ⏳', booked: en ? 'already booked ❌' : 'sudah ditempah ❌' };
+    const word = { available: en ? 'available' : 'tersedia', pending: en ? 'on hold (pending)' : 'ditahan (menunggu)', booked: en ? 'already booked' : 'sudah ditempah' };
     const lines = checked.map(c => {
       const day = dates.pretty(c.iso, L);
       if (c.when === 'past') return en
@@ -352,6 +352,17 @@ app.post('/api/bookings', optionalUser, wrap(async (req, res) => {
   if (!b.eventType || !b.packageId) return res.status(400).json({ error: 'Event type and package are required.' });
   const pkg = await db.find('packages', b.packageId);
   if (!pkg) return res.status(400).json({ error: 'That package is no longer available. Please pick another.' });
+  /* the website checks these too; the server checks again so a bad request can't save an empty booking */
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(b.date || '')) return res.status(400).json({ error: 'Please pick an event date.' });
+  if (!/^\d{2}:\d{2}$/.test(b.time || '')) return res.status(400).json({ error: 'Please pick a start time.' });
+  if (!(parseInt(b.guests) >= 10)) return res.status(400).json({ error: 'Please enter at least 10 guests.' });
+  const cust = b.customer || {};
+  if (!String(cust.name || '').trim() || !String(cust.phone || '').trim() || !/^\S+@\S+\.\S+$/.test(String(cust.email || '').trim()))
+    return res.status(400).json({ error: 'Please fill in your name, phone number and a valid email.' });
+  const [day] = await ai.checkDates(b.date);
+  if (!day) return res.status(400).json({ error: 'That date is not valid.' });
+  if (day.when === 'past') return res.status(400).json({ error: 'That date has already passed. Please pick an upcoming date.' });
+  if (day.status === 'booked') return res.status(400).json({ error: 'That date is already fully booked. Please pick another date.' });
   const booking = await db.insert('bookings', {
     ref: 'LAP-' + Math.random().toString(36).slice(2, 7).toUpperCase(),
     kind: 'hall', status: 'confirmed', total: pkg.price * (parseInt(b.guests) || 0),

@@ -11,10 +11,11 @@ const post = (url, body) =>
 
 /* overlay + white box; clicking the dark background closes it */
 function Modal({ open, onClose, wide, children }) {
+  const { lang } = useLang()
   return (
     <div className={'overlay' + (open ? ' show' : '')} onClick={e => { if (e.target === e.currentTarget) onClose() }}>
       <div className={'modal' + (wide ? ' wide' : '')}>
-        <button className="x" onClick={onClose}>✕</button>
+        <button className="x" onClick={onClose}>{lang === 'en' ? 'Close' : 'Tutup'}</button>
         {children}
       </div>
     </div>
@@ -252,7 +253,6 @@ export function AiModal({ open, onClose, onUse, toast }) {
 
   const row = (course, d) => (
     <div className="ai-dish">
-      <div className="em">{d.emoji}</div>
       <div><div className="course">{course}</div><h4>{d.name}</h4><p style={{ fontSize: '.78rem', color: 'var(--muted)' }}>{d.desc}</p></div>
     </div>
   )
