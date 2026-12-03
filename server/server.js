@@ -303,7 +303,10 @@ async function keywordChat(message, L) {
   const faq = (await db.all('faq')).find(f => f.keywords.split(' ').some(k => k && s.includes(k)));
 
   if (/upcoming|event|acara|happening/.test(s)) {
-    const list = (await db.all('events')).map(e => `• ${e.title} — ${e.date}, ${e.start}–${e.end} · ${e.venue} · RM${e.price}/pax`).join('\n');
+    const upcoming = ai.upcomingEvents(await db.all('events'));
+    if (!upcoming.length) return L === 'en' ? 'There are no upcoming events right now. Please check the Events page again soon.' : 'Tiada acara akan datang buat masa ini. Sila semak halaman Acara nanti.';
+    const closed = L === 'en' ? ' (reservations closed)' : ' (tempahan ditutup)';
+    const list = upcoming.map(e => `• ${e.title} — ${e.date}, ${e.start}–${e.end} · ${e.venue} · RM${e.price}/pax${e.reservationsClosed ? closed : ''}`).join('\n');
     return (L === 'en' ? 'Upcoming events:\n' : 'Acara akan datang:\n') + list;
   }
   if (/recommend|theme|tema|cadang|menu for|hawaii|malay|melayu|garden/.test(s)) {
@@ -324,8 +327,8 @@ async function keywordChat(message, L) {
       : 'Hai! Saya boleh bantu dengan ketersediaan, menu, acara dan tempahan.';
   }
   return L === 'en'
-    ? 'I pull answers from our menus, event calendar and FAQ. Could you rephrase, or reach our team at events@lapprenti-upm.my?'
-    : 'Saya ambil jawapan dari menu, kalendar dan FAQ. Cuba semula atau emel events@lapprenti-upm.my.';
+    ? 'I pull answers from our menus, event calendar and FAQ. Could you rephrase, or reach our team at lappretirestaurant.upm@gmail.com?'
+    : 'Saya ambil jawapan dari menu, kalendar dan FAQ. Cuba semula atau emel lappretirestaurant.upm@gmail.com.';
 }
 
 app.post('/api/chat', wrap(async (req, res) => {

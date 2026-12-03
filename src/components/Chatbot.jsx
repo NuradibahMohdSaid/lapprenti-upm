@@ -3,8 +3,8 @@ import { useEffect, useRef, useState } from 'react'
 import { useLang } from '../i18n.js'
 
 const CHIPS = {
-  en: ['Is the hall available on 15 June?', 'Recommend a menu for a Hawaiian theme', 'Show upcoming events', 'What catering packages are available?'],
-  bm: ['Adakah dewan tersedia pada 15 Jun?', 'Cadangkan menu tema Hawaii', 'Tunjukkan acara akan datang', 'Apakah pakej katering tersedia?'],
+  en: ['Recommend a menu for a Hawaiian theme', 'Show upcoming events', 'What catering packages are available?'],
+  bm: ['Cadangkan menu tema Hawaii', 'Tunjukkan acara akan datang', 'Apakah pakej katering tersedia?'],
 }
 
 export default function Chatbot() {

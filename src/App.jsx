@@ -388,12 +388,10 @@ function Contact({ toast }) {
         <div className="about-wrap" style={{ alignItems: 'flex-start' }}>
           <div className="about-text">
             <h3 style={{ fontSize: '1.7rem' }}>{t('contacts')}</h3>
-            <p style={{ marginTop: 10 }}>+60 3-1234 5678<br />events@lapprenti-upm.my<br />Faculty of Hospitality, UPM Serdang, Selangor</p>
+            <p style={{ marginTop: 10 }}>+60 13-585 8669<br />lappretirestaurant.upm@gmail.com<br />Faculty of Food Science and Technology, UPM Serdang, Selangor</p>
             <h3 style={{ fontSize: '1.7rem', marginTop: 26 }}>{t('working_hours')}</h3>
             <p style={{ marginTop: 10 }}>
-              <span>{t('mon_thu')}</span>: 10am – 9pm<br />
-              <span>{t('friday')}</span>: 2pm – 11pm<br />
-              <span>{t('weekend')}</span>: 10am – 8pm
+              <span>{t('monday_friday')}</span>: 8am – 5pm
             </p>
           </div>
           <ContactForm toast={toast} />
@@ -410,11 +408,11 @@ function Footer() {
     <footer>
       <div className="container foot-grid">
         <div>
-          <div className="logo">LAPPRENTI<small style={{ color: 'var(--brass)' }}>Restaurant · Catering · UPM</small></div>
+          <div className="logo">L'APPRENTI<small style={{ color: 'var(--brass)' }}>Restaurant · Catering · UPM</small></div>
           <p style={{ marginTop: 14, maxWidth: 240 }}>{t('foot_about')}</p>
         </div>
-        <div><h4>{t('contacts')}</h4><ul><li>+60 3-1234 5678</li><li>events@lapprenti-upm.my</li><li>UPM Serdang, Selangor</li></ul></div>
-        <div><h4>{t('working_hours')}</h4><ul><li>Mon–Thu · 10am–9pm</li><li>Fri · 2pm–11pm</li><li>Sat–Sun · 10am–8pm</li></ul></div>
+        <div><h4>{t('contacts')}</h4><ul><li>+60 13-585 8669</li><li>lappretirestaurant.upm@gmail.com</li><li>Food 6, UPM Serdang, Selangor</li></ul></div>
+        <div><h4>{t('working_hours')}</h4><ul><li>Monday–Friday · 8am–5pm</li></ul></div>
         <div><h4>{t('socials')}</h4><ul><li>Instagram</li><li>Facebook</li><li>Website</li></ul></div>
       </div>
       <div className="foot-bottom">© 1989–2026 Lapprenti UPM · <span>{t('foot_rights')}</span> · <a href="/admin" style={{ color: 'var(--brass)' }}>Admin</a></div>

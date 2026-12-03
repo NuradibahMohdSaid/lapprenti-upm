@@ -38,18 +38,18 @@ async function sendReminderEmail({ to, booking, eventLabel, when }) {
     ['Venue', booking.venue || 'Lapprenti UPM, Serdang, Selangor'],
   ];
   await tx.sendMail({
-    from: `"Lapprenti UPM" <${process.env.GMAIL_USER}>`,
+    from: `"L'apprenti UPM" <${process.env.GMAIL_USER}>`,
     to,
     subject: `Reminder: ${eventLabel} is tomorrow`,
-    text: `This is a reminder that your event "${eventLabel}" at Lapprenti UPM is on ${when}.\n` +
+    text: `This is a reminder that your event "${eventLabel}" at L'apprenti UPM is on ${when}.\n` +
       rows.slice(2).map(([k, v]) => `${k}: ${v}`).join('\n') + '\n\nWe look forward to hosting you!',
     html: `<div style="font-family:Arial,sans-serif;max-width:420px;margin:0 auto">
-      <h2 style="color:#16291e">Lapprenti UPM</h2>
+      <h2 style="color:#16291e">L'apprenti UPM</h2>
       <p>This is a friendly reminder that your event is <b>tomorrow</b>:</p>
       <table style="border-collapse:collapse;width:100%;margin:12px 0">
         ${rows.map(([k, v]) => `<tr><td style="padding:6px 0;color:#666">${k}</td><td style="padding:6px 0;font-weight:bold;color:#16291e">${esc(v)}</td></tr>`).join('')}
       </table>
-      <p style="color:#666">We look forward to hosting you! Contact us at +60 3-1234 5678 if anything changes.</p>
+      <p style="color:#666">We look forward to hosting you! Contact us at +60 13-585 8669 if anything changes.</p>
     </div>`
   });
 }

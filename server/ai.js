@@ -66,6 +66,15 @@ async function generate({ system, contents, json }) {
   return text;
 }
 
+/* events from today on, soonest first; reservationsClosed = the reservation deadline has passed */
+function upcomingEvents(list, now = new Date()) {
+  const today = dates.todayMY();
+  return list
+    .filter(e => e.date && e.date >= today)
+    .sort((a, b) => (a.date + a.start).localeCompare(b.date + b.start))
+    .map(e => ({ ...e, reservationsClosed: !!e.deadline && new Date(`${e.deadline}:00+08:00`) <= now }));
+}
+
 /* ---------- knowledge base (stable system instruction) ---------- */
 async function knowledgeBase() {
   const money = n => `RM${n}`;
@@ -78,19 +87,23 @@ async function knowledgeBase() {
   const packages = packageList
     .map(p => `  - ${p.name} ${money(p.price)}/pax — includes: ${p.includes.join(', ')}`).join('\n');
   const eventTypes = eventTypeList.map(e => `  - ${e.name}: ${e.desc}`).join('\n');
-  const events = eventList
-    .map(e => `  - ${e.title} (by ${e.organiser}) — ${e.date}, ${e.start}–${e.end} at ${e.venue}, ${money(e.price)}/pax${e.deadline ? ', reserve by ' + e.deadline.replace('T', ' ') : ''}`).join('\n');
+  // only events that have not happened yet (Malaysia date); past ones are left out completely
+  const upcoming = upcomingEvents(eventList);
+  const events = upcoming.length
+    ? upcoming.map(e => `  - ${e.title} (by ${e.organiser}) — ${e.date}, ${e.start}–${e.end} at ${e.venue}, ${money(e.price)}/pax${
+        e.reservationsClosed ? ', RESERVATIONS CLOSED (the reservation deadline has passed)' : e.deadline ? ', reserve by ' + e.deadline.replace('T', ' ') : ''}`).join('\n')
+    : '  (no upcoming events are listed right now)';
   const course = key => (meals[key] || []).map(m => `${m.name}`).join(', ');
   const faq = faqList
     .map(f => `  - Q: ${f.keywords.split(' ').slice(0, 5).join(' ')}…\n    A: ${f.answer_en}`).join('\n');
 
-  return `LAPPRENTI UPM — Restaurant & Event Catering knowledge base.
-Lapprenti is a training restaurant at Universiti Putra Malaysia (UPM Serdang, Selangor),
+  return `L'APPRENTI UPM — Restaurant & Event Catering knowledge base.
+L'apprenti is a training restaurant at Universiti Putra Malaysia (UPM Serdang, Selangor),
 operating since 1989. It offers fine dining plus event & catering services in an event hall
 (seats up to ~300 guests) with staging, lighting and AV.
 
-CONTACT: +60 3-1234 5678 · events@lapprenti-upm.my · Faculty of Hospitality, UPM Serdang.
-HOURS: Mon–Thu 10am–9pm · Fri 2pm–11pm · Sat–Sun 10am–8pm.
+CONTACT: +60 13-585 8669 · lapprentirestaurant.upm@gmail.com · Faculty of Food Science and Technology, UPM Serdang.
+HOURS: Monday–Friday 8am–5pm .
 PAYMENT: QR payment, bank transfer, and journal billing (for internal UPM departments).
 HOW TO BOOK: Reservation page → pick an event type → fill details → choose a package →
 select a 3-course meal → enter contact info → pay. A "See Availability" calendar (synced
@@ -118,7 +131,7 @@ ${byCat('desserts')}
  Beverages:
 ${byCat('beverages')}
 
-UPCOMING EVENTS:
+UPCOMING EVENTS (only these; never mention events that are not in this list):
 ${events}
 
 FREQUENTLY ASKED (reference answers):
@@ -183,7 +196,7 @@ function describeChecked(list) {
 /* =========================================================
    CHATBOT  — grounded, multilingual reply
 ========================================================= */
-const CHAT_SYSTEM_RULES = `You are Léa, the friendly AI assistant for Lapprenti UPM (a restaurant & event-catering service).
+const CHAT_SYSTEM_RULES = `You are Léa, the friendly AI assistant for L'apprenti UPM (a restaurant & event-catering service).
 Answer questions about hall availability, menus, event types, catering packages, payment, booking steps and general FAQs.
 
 Rules:
@@ -197,7 +210,7 @@ Rules:
 - For menu-recommendation requests, briefly suggest a fitting 3-course menu and point the user to the "AI Menu Recommendation" button on the Reservation page.
 - Be concise and warm: 2–5 sentences, no markdown headings. A few tasteful emoji are fine.
 - Reply in the user's language. If lang=bm, reply in Bahasa Melayu; if lang=en, reply in English; otherwise match the language the user wrote in.
-- If a question is outside Lapprenti's scope or the data, say so briefly and point them to events@lapprenti-upm.my or +60 3-1234 5678.
+- If a question is outside L'apprenti's scope or the data, say so briefly and point them to lapprentirestaurant.upm@gmail.com or +60 13-585 8669.
 - Respond with the final answer only — no preamble or meta-commentary.`;
 
 async function chatReply({ message, lang, history }) {
@@ -272,4 +285,4 @@ async function recommendMenu({ theme }) {
   };
 }
 
-module.exports = { aiEnabled, chatReply, recommendMenu, checkDates };
+module.exports = { aiEnabled, chatReply, recommendMenu, checkDates, upcomingEvents };
