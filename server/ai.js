@@ -18,6 +18,7 @@
  */
 const db = require('./db');
 const dates = require('./dates');
+const { mealOptions } = require('./meals');
 
 const MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
 const API_BASE = 'https://generativelanguage.googleapis.com/v1beta/models';
@@ -68,9 +69,10 @@ async function generate({ system, contents, json }) {
 /* ---------- knowledge base (stable system instruction) ---------- */
 async function knowledgeBase() {
   const money = n => `RM${n}`;
-  const [menu, packageList, eventTypeList, eventList, meals, faqList] = await Promise.all([
-    db.all('menu'), db.all('packages'), db.all('eventTypes'), db.all('events'), db.all('meals'), db.all('faq'),
+  const [menu, packageList, eventTypeList, eventList, faqList] = await Promise.all([
+    db.all('menu'), db.all('packages'), db.all('eventTypes'), db.all('events'), db.all('faq'),
   ]);
+  const meals = await mealOptions(menu);
   const byCat = c => menu.filter(m => m.category === c)
     .map(m => `  - ${m.name} (${money(m.price)}): ${m.desc}`).join('\n');
   const packages = packageList
@@ -100,7 +102,7 @@ ${eventTypes}
 CATERING PACKAGES (per pax, each includes a 3-course meal):
 ${packages}
 
-3-COURSE MEAL OPTIONS:
+3-COURSE MEAL OPTIONS (for hall bookings the guest picks one of each from the à la carte menu below):
   - Appetizers: ${course('appetizer')}
   - Mains: ${course('main')}
   - Desserts: ${course('dessert')}
@@ -227,38 +229,44 @@ User question: ${message}` }]
 /* =========================================================
    MENU RECOMMENDATION  — themed 3-course menu from the real menu DB
 ========================================================= */
-const REC_SYSTEM = `You are the menu designer for Lapprenti UPM. Given an event theme, curate a cohesive
+const REC_SYSTEM = `You are the menu designer for Lapprenti UPM. Given an event theme, choose a cohesive
 three-course menu (appetizer, main, dessert) that fits the theme.
-Prefer dishes drawn from the restaurant's actual menu and meal options provided. If nothing on the
-menu fits the theme, you may propose a thematically appropriate dish in the same style of cuisine.
-For each course return: a single representative food emoji, a concise dish name, and a short (<= 12 word) description.
+You may ONLY choose dishes from the lists below, which are the restaurant's real menu. Never invent a dish
+or change a dish's name. If nothing fits the theme well, pick the closest dishes from the lists.
+Copy each chosen dish name exactly as written.
 Return ONLY a JSON object in exactly this shape:
-{"matched":"<short theme label>","appetizer":{"emoji":"","name":"","desc":""},"main":{"emoji":"","name":"","desc":""},"dessert":{"emoji":"","name":"","desc":""}}`;
+{"matched":"<short theme label>","appetizer":"<dish name>","main":"<dish name>","dessert":"<dish name>"}`;
 
 async function recommendMenu({ theme }) {
-  const [menu, meals] = await Promise.all([db.all('menu'), db.all('meals')]);
-  const catalogue =
-`MENU ITEMS: ${menu.map(m => `${m.name} [${m.category}]`).join('; ')}
-MEAL OPTIONS:
- appetizers: ${(meals.appetizer || []).map(m => m.name).join(', ')}
- mains: ${(meals.main || []).map(m => m.name).join(', ')}
- desserts: ${(meals.dessert || []).map(m => m.name).join(', ')}`;
+  const options = await mealOptions();
+  const courses = ['appetizer', 'main', 'dessert'];
+  if (courses.some(c => !options[c].length)) throw new Error('The menu has no dishes for every course');
+  const catalogue = courses
+    .map(c => `${c.toUpperCase()} OPTIONS:\n${options[c].map(d => `  - ${d.name}: ${d.desc}`).join('\n')}`)
+    .join('\n');
 
   const text = await generate({
     system: `${REC_SYSTEM}\n\n${catalogue}`,
-    contents: [{ role: 'user', parts: [{ text: `Event theme: "${theme}". Curate the three-course menu as JSON.` }] }],
+    contents: [{ role: 'user', parts: [{ text: `Event theme: "${theme}". Choose the three-course menu as JSON.` }] }],
     json: true
   });
 
   const parsed = JSON.parse(text.slice(text.indexOf('{'), text.lastIndexOf('}') + 1));
-  const dish = d => ({ emoji: String(d.emoji || '🍽️').trim(), name: String(d.name || '').trim(), desc: String(d.desc || '').trim() });
-  if (!parsed.appetizer || !parsed.main || !parsed.dessert) throw new Error('Malformed AI recommendation');
+  /* look the answer up in the real menu, so the card shows the menu's own name and description */
+  const norm = v => String((v && v.name) || v || '').trim().toLowerCase();
+  const find = course => {
+    const want = norm(parsed[course]);
+    const dish = options[course].find(d => d.name.toLowerCase() === want)
+      || options[course].find(d => want && (d.name.toLowerCase().includes(want) || want.includes(d.name.toLowerCase())));
+    if (!dish) throw new Error(`AI picked a dish that is not on the menu: ${want}`);
+    return dish;
+  };
   return {
     theme,
     matched: parsed.matched || 'custom',
-    appetizer: dish(parsed.appetizer),
-    main: dish(parsed.main),
-    dessert: dish(parsed.dessert),
+    appetizer: find('appetizer'),
+    main: find('main'),
+    dessert: find('dessert'),
     source: 'ai'
   };
 }

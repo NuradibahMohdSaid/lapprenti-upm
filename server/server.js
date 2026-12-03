@@ -20,6 +20,7 @@ const path = require('path');
 const db = require('./db');
 const ai = require('./ai');
 const dates = require('./dates');
+const meals = require('./meals');
 const mailer = require('./mailer');
 const reminders = require('./reminders');
 const storage = require('./storage');
@@ -74,7 +75,8 @@ const requireAdmin = wrap(async (req, res, next) => {
 app.get('/api/menu', wrap(async (req, res) => res.json(await db.all('menu'))));
 app.get('/api/event-types', wrap(async (req, res) => res.json(await db.all('eventTypes'))));
 app.get('/api/packages', wrap(async (req, res) => res.json(await db.all('packages'))));
-app.get('/api/meals', wrap(async (req, res) => res.json(await db.all('meals'))));
+/* the Meal step's choices come from the real menu (see meals.js) */
+app.get('/api/meals', wrap(async (req, res) => res.json(await meals.mealOptions())));
 app.get('/api/faq', wrap(async (req, res) => res.json(await db.all('faq'))));
 
 /* =========================================================
@@ -240,14 +242,25 @@ async function matchTheme(theme) {
   const key = themes.western ? 'western' : Object.keys(themes)[0];
   return { key, ...themes[key] };
 }
+/* without Gemini: pick the real menu dishes that share the most words with the theme
+   (and with the example dishes of the closest theme in the `themes` table) */
 async function keywordRecommend(theme) {
   const m = await matchTheme(theme);
+  const options = await meals.mealOptions();
+  const examples = m ? [m.appetizer, m.main, m.dessert].filter(Boolean).map(d => d.slice(1).join(' ')).join(' ') : '';
+  const words = `${theme} ${examples}`.toLowerCase().match(/[a-zà-ÿ]{3,}/g) || [];
+  const score = d => words.filter(w => `${d.name} ${d.desc}`.toLowerCase().includes(w)).length;
+  const pick = course => {
+    const list = options[course];
+    if (!list.length) return { emoji: '🍽️', name: '—', desc: '' };
+    return list.reduce((best, d) => (score(d) > score(best) ? d : best), list[0]);
+  };
   return {
     theme,
-    matched: m.key,
-    appetizer: { emoji: m.appetizer[0], name: m.appetizer[1], desc: m.appetizer[2] },
-    main: { emoji: m.main[0], name: m.main[1], desc: m.main[2] },
-    dessert: { emoji: m.dessert[0], name: m.dessert[1], desc: m.dessert[2] },
+    matched: m ? m.key : 'custom',
+    appetizer: pick('appetizer'),
+    main: pick('main'),
+    dessert: pick('dessert'),
     source: 'keyword'
   };
 }
@@ -294,10 +307,10 @@ async function keywordChat(message, L) {
     return (L === 'en' ? 'Upcoming events:\n' : 'Acara akan datang:\n') + list;
   }
   if (/recommend|theme|tema|cadang|menu for|hawaii|malay|melayu|garden/.test(s)) {
-    const m = await matchTheme(s);
+    const m = await keywordRecommend(s);
     return L === 'en'
-      ? `Based on your theme I'd suggest: ${m.appetizer[1]} (appetizer), ${m.main[1]} (main) and ${m.dessert[1]} (dessert). Open "AI Menu Recommendation" to apply it.`
-      : `Berdasarkan tema anda: ${m.appetizer[1]} (pembuka), ${m.main[1]} (utama) dan ${m.dessert[1]} (pencuci mulut).`;
+      ? `Based on your theme I'd suggest: ${m.appetizer.name} (appetizer), ${m.main.name} (main) and ${m.dessert.name} (dessert). Open "AI Menu Recommendation" to apply it.`
+      : `Berdasarkan tema anda: ${m.appetizer.name} (pembuka), ${m.main.name} (utama) dan ${m.dessert.name} (pencuci mulut).`;
   }
   if (faq) return L === 'en' ? faq.answer_en : faq.answer_bm;
   if (/menu|food|makan|hidang/.test(s)) {

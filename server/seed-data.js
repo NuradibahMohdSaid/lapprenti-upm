@@ -97,7 +97,7 @@ function seedData() {
     inquiries: [],
 
     // --- admin users ---
-    admins: [{ id: 'adm1', email: 'admin@lapprenti.upm.edu.my', password: 'admin123', name: 'Marketing Team' }],
+    admins: [{ id: 'adm1', email: 'admin@lapprenti-upm.my', password: 'admin123', name: 'Marketing Team' }],
 
     // --- mock hall availability overrides (date -> status). Empty = auto-generated ---
     availabilityOverrides: {}
