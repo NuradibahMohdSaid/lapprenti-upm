@@ -60,10 +60,10 @@ export default function Chatbot() {
 
   return (
     <>
-      <button className="chat-fab" onClick={toggle}>{en ? 'Chat' : 'Sembang'}</button>
+      <button className="chat-fab" onClick={toggle} aria-label={en ? 'Chat with Léa' : 'Sembang dengan Léa'}><img src="/images/lea.png" alt="" /></button>
       <div className={'chat-panel' + (open ? ' show' : '')}>
         <div className="chat-top">
-          <div className="av">L</div>
+          <div className="av"><img src="/images/lea.png" alt="Léa" /></div>
           <div><h4>Léa</h4><small><i></i><span>{t('ai_assistant')}</span></small></div>
           <button style={{ marginLeft: 'auto', background: 'none', border: 'none', color: 'var(--brass-soft)', cursor: 'pointer', fontSize: '.8rem', letterSpacing: '.1em', textTransform: 'uppercase' }} onClick={toggle}>{en ? 'Close' : 'Tutup'}</button>
         </div>
