@@ -412,6 +412,18 @@ app.post('/api/contact', wrap(async (req, res) => {
   await db.insert('messages', msg);
   res.json({ ok: true });
 }));
+/* numbers for the admin sidebar badges:
+   bookings / inquiries made after the time this staff member last opened that section (?bookings=ISO&inquiries=ISO),
+   and Contact Us messages that are not marked as replied yet */
+app.get('/api/admin/new-counts', requireAdmin, wrap(async (req, res) => {
+  const since = v => { const d = new Date(String(v || '')); return isNaN(d) ? new Date() : d; };
+  const [bookings, inquiries, messages] = await Promise.all([
+    db.count('bookings', { createdAt: { gt: since(req.query.bookings) } }),
+    db.count('inquiries', { at: { gt: since(req.query.inquiries) } }),
+    db.count('messages', { replied: false }),
+  ]);
+  res.json({ bookings, inquiries, messages });
+}));
 app.get('/api/admin/messages', requireAdmin, wrap(async (req, res) => res.json(await db.all('messages'))));
 app.put('/api/admin/messages/:id', requireAdmin, wrap(async (req, res) => {
   const u = await db.update('messages', req.params.id, { replied: !!(req.body || {}).replied });

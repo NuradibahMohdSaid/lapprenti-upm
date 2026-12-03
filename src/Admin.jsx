@@ -70,8 +70,67 @@ export default function Admin() {
     toast('Deleted'); reload()
   }
 
+  /* ---------- "new" badges in the sidebar ----------
+     bookings / inquiries: made since this browser last opened that section (saved in localStorage)
+     messages: Contact Us messages not marked as replied yet */
+  const [counts, setCounts] = useState({ bookings: 0, inquiries: 0, messages: 0 })
+  const lastCounts = useRef(null)
+  const seenTime = key => {
+    const seen = JSON.parse(localStorage.getItem('lapAdminSeen') || '{}')
+    if (!seen[key]) { seen[key] = new Date().toISOString(); localStorage.setItem('lapAdminSeen', JSON.stringify(seen)) }
+    return seen[key]
+  }
+  const markSeen = key => {
+    const seen = JSON.parse(localStorage.getItem('lapAdminSeen') || '{}')
+    seen[key] = new Date().toISOString()
+    localStorage.setItem('lapAdminSeen', JSON.stringify(seen))
+  }
+  const refreshCounts = useCallback(async () => {
+    const q = `bookings=${encodeURIComponent(seenTime('bookings'))}&inquiries=${encodeURIComponent(seenTime('inquiries'))}`
+    const res = await api('/api/admin/new-counts?' + q).catch(() => null)
+    if (!res || !res.ok) return
+    const c = await res.json()
+    // tell the team when something new has come in since the last check
+    const before = lastCounts.current
+    if (before) {
+      const news = [
+        c.bookings > before.bookings && `${c.bookings - before.bookings} booking${c.bookings - before.bookings > 1 ? 's' : ''}`,
+        c.messages > before.messages && `${c.messages - before.messages} message${c.messages - before.messages > 1 ? 's' : ''}`,
+        c.inquiries > before.inquiries && `${c.inquiries - before.inquiries} chatbot inquir${c.inquiries - before.inquiries > 1 ? 'ies' : 'y'}`,
+      ].filter(Boolean)
+      if (news.length) toast('New: ' + news.join(', '))
+    }
+    lastCounts.current = c
+    setCounts(c)
+  }, [api, toast])
+
+  /* check now, then every 30 seconds while signed in */
+  useEffect(() => {
+    if (!loggedIn) return
+    refreshCounts()
+    const timer = setInterval(refreshCounts, 30000)
+    return () => clearInterval(timer)
+  }, [loggedIn, refreshCounts])
+
+  /* the browser tab shows the total too, e.g. "(3) Lapprenti UPM — Admin Dashboard" */
+  useEffect(() => {
+    const total = counts.bookings + counts.inquiries + counts.messages
+    const base = document.title.replace(/^\(\d+\) /, '')
+    document.title = total ? `(${total}) ${base}` : base
+  }, [counts])
+
+  /* opening Bookings or Inquiries clears its badge */
+  const openView = key => {
+    setView(key)
+    if (key === 'bookings' || key === 'inquiries') {
+      markSeen(key)
+      lastCounts.current = lastCounts.current && { ...lastCounts.current, [key]: 0 }
+      setCounts(c => ({ ...c, [key]: 0 }))
+    }
+  }
+
   const title = VIEWS.find(v => v[0] === view)[2]
-  const props = { api, toast, delItem }
+  const props = { api, toast, delItem, refreshCounts }
 
   return (
     <>
@@ -95,7 +154,10 @@ export default function Admin() {
           <div className="brand">LAPPRENTI<small>Admin Console</small></div>
           <nav>
             {VIEWS.map(([key, label]) => (
-              <a key={key} className={view === key ? 'on' : ''} onClick={() => setView(key)}>{label}</a>
+              <a key={key} className={view === key ? 'on' : ''} onClick={() => openView(key)}>
+                {label}
+                {counts[key] > 0 && <span className="badge" title={key === 'messages' ? 'Waiting for a reply' : 'New since you last looked'}>{counts[key] > 99 ? '99+' : counts[key]}</span>}
+              </a>
             ))}
           </nav>
           <button className="btn logout" onClick={logout}>Log Out</button>
@@ -504,14 +566,14 @@ function FaqView({ api, toast, delItem }) {
 }
 
 /* ---------- messages (Contact Us form) ---------- */
-function Messages({ api, toast, delItem }) {
+function Messages({ api, toast, delItem, refreshCounts }) {
   const [items, reload] = useLoad(api, '/api/admin/messages')
   const rows = Array.isArray(items) ? items.slice().reverse() : []   // newest first
   const waiting = rows.filter(m => !m.replied).length
   const setReplied = async (id, replied) => {
     const res = await api(`/api/admin/messages/${id}`, 'PUT', { replied })
     toast(res.ok ? (replied ? 'Marked as replied' : 'Marked as not replied') : 'Could not update the message')
-    reload()
+    reload(); refreshCounts()
   }
   return (
     <div className="panel">
@@ -523,13 +585,13 @@ function Messages({ api, toast, delItem }) {
             <tr key={m.id}>
               <td>{new Date(m.at).toLocaleString()}</td>
               <td><b>{m.name}</b><br /><a href={`mailto:${m.email}`}>{m.email}</a>{m.phone && <><br />{m.phone}</>}</td>
-              <td style={{ whiteSpace: 'pre-wrap', maxWidth: 420 }}>{m.message}</td>
+              <td style={{ whiteSpace: 'pre-wrap', minWidth: 240, maxWidth: 420 }}>{m.message}</td>
               <td><span className={'pill ' + (m.replied ? 'confirmed' : 'pending')}>{m.replied ? 'Replied' : 'New'}</span></td>
               <td style={{ whiteSpace: 'nowrap' }}>
                 {m.replied
                   ? <button className="btn btn-xs" onClick={() => setReplied(m.id, false)}>Undo</button>
                   : <button className="btn btn-xs" onClick={() => setReplied(m.id, true)}>Mark replied</button>}
-                {' '}<button className="btn btn-xs btn-danger" onClick={() => delItem('messages', m.id, reload)}>Delete</button>
+                {' '}<button className="btn btn-xs btn-danger" onClick={() => delItem('messages', m.id, () => { reload(); refreshCounts() })}>Delete</button>
               </td>
             </tr>
           ))}
