@@ -21,7 +21,7 @@ const prisma = globalThis.__lapPrisma || (globalThis.__lapPrisma = new PrismaCli
 /* collection name (as used across the app) -> Prisma model */
 const MODELS = {
   admins: 'Admin', menu: 'MenuItem', eventTypes: 'EventType', packages: 'Package', meals: 'Meal',
-  events: 'Event', themes: 'Theme', faq: 'Faq', bookings: 'Booking', inquiries: 'Inquiry',
+  events: 'Event', themes: 'Theme', faq: 'Faq', bookings: 'Booking', inquiries: 'Inquiry', messages: 'Message',
   availabilityOverrides: 'AvailabilityOverride',
 };
 const delegate = col => {

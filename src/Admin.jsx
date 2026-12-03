@@ -1,4 +1,4 @@
-/* Admin.jsx — Lapprenti UPM marketing-team dashboard (login gate + 7 views) */
+/* Admin.jsx — Lapprenti UPM marketing-team dashboard (login gate + 8 views) */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { staff } from './auth.js'
 
@@ -10,6 +10,7 @@ const VIEWS = [
   ['packages', 'Packages', 'Packages'],
   ['faq', 'Chatbot Knowledge', 'FAQ & Chatbot Knowledge'],
   ['inquiries', 'Inquiries', 'Customer Inquiries'],
+  ['messages', 'Messages', 'Contact Us Messages'],
 ]
 
 const inp = { border: '1px solid var(--line)', borderRadius: 6, padding: 6, fontFamily: "'Jost'" }
@@ -114,6 +115,7 @@ export default function Admin() {
               {view === 'packages' && <PackagesView {...props} />}
               {view === 'faq' && <FaqView {...props} />}
               {view === 'inquiries' && <Inquiries {...props} />}
+              {view === 'messages' && <Messages {...props} />}
             </section>
           )}
         </div>
@@ -498,6 +500,45 @@ function FaqView({ api, toast, delItem }) {
         </table>
       </div>
     </>
+  )
+}
+
+/* ---------- messages (Contact Us form) ---------- */
+function Messages({ api, toast, delItem }) {
+  const [items, reload] = useLoad(api, '/api/admin/messages')
+  const rows = Array.isArray(items) ? items.slice().reverse() : []   // newest first
+  const waiting = rows.filter(m => !m.replied).length
+  const setReplied = async (id, replied) => {
+    const res = await api(`/api/admin/messages/${id}`, 'PUT', { replied })
+    toast(res.ok ? (replied ? 'Marked as replied' : 'Marked as not replied') : 'Could not update the message')
+    reload()
+  }
+  return (
+    <div className="panel">
+      <h3>Contact Us Messages ({waiting} waiting for a reply) <button className="btn btn-xs" onClick={reload}>Refresh</button></h3>
+      <table>
+        <thead><tr><th>When</th><th>From</th><th>Message</th><th>Status</th><th></th></tr></thead>
+        <tbody>
+          {rows.map(m => (
+            <tr key={m.id}>
+              <td>{new Date(m.at).toLocaleString()}</td>
+              <td><b>{m.name}</b><br /><a href={`mailto:${m.email}`}>{m.email}</a>{m.phone && <><br />{m.phone}</>}</td>
+              <td style={{ whiteSpace: 'pre-wrap', maxWidth: 420 }}>{m.message}</td>
+              <td><span className={'pill ' + (m.replied ? 'confirmed' : 'pending')}>{m.replied ? 'Replied' : 'New'}</span></td>
+              <td style={{ whiteSpace: 'nowrap' }}>
+                {m.replied
+                  ? <button className="btn btn-xs" onClick={() => setReplied(m.id, false)}>Undo</button>
+                  : <button className="btn btn-xs" onClick={() => setReplied(m.id, true)}>Mark replied</button>}
+                {' '}<button className="btn btn-xs btn-danger" onClick={() => delItem('messages', m.id, reload)}>Delete</button>
+              </td>
+            </tr>
+          ))}
+          {items && rows.length === 0 && (
+            <tr><td colSpan="5" style={{ textAlign: 'center', color: 'var(--muted)', padding: 30 }}>No messages yet. They appear here when someone uses the Contact Us form.</td></tr>
+          )}
+        </tbody>
+      </table>
+    </div>
   )
 }
 

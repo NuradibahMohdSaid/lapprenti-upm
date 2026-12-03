@@ -21,6 +21,7 @@ ALTER TABLE public.themes                 ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.faq                    ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.bookings               ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.inquiries              ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.messages               ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.availability_overrides ENABLE ROW LEVEL SECURITY;
 
 -- =====================================================================
@@ -132,6 +133,6 @@ BEGIN
       )
   $p$;
 
-  -- admins, inquiries, themes, availability_overrides: no policies => no API access at all
+  -- admins, inquiries, messages, themes, availability_overrides: no policies => no API access at all
 END;
 $$;

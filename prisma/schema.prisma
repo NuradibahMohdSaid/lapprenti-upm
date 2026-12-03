@@ -171,6 +171,21 @@ model Inquiry {
   @@map("inquiries")
 }
 
+/* messages sent from the Contact Us form, shown to the admin */
+model Message {
+  id      String   @id
+  name    String
+  phone   String   @default("")
+  email   String
+  message String
+  lang    String   @default("en")
+  replied Boolean  @default(false)
+  at      DateTime @default(now())
+  seq     Int      @default(autoincrement())
+
+  @@map("messages")
+}
+
 /* manual hall status for a date, overriding the calendar */
 model AvailabilityOverride {
   date   String @id // YYYY-MM-DD

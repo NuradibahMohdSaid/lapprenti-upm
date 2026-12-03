@@ -397,6 +397,27 @@ app.put('/api/bookings/:id', requireAdmin, wrap(async (req, res) => {
   app.delete(`/api/admin/${col}/:id`, requireAdmin, wrap(async (req, res) => res.json({ deleted: await db.remove(col, req.params.id) })));
 });
 app.get('/api/admin/inquiries', requireAdmin, wrap(async (req, res) => res.json(await db.all('inquiries'))));
+
+/* =========================================================
+   CONTACT US FORM  ->  messages table  ->  admin "Messages"
+========================================================= */
+app.post('/api/contact', wrap(async (req, res) => {
+  const b = req.body || {};
+  const clean = (v, max) => String(v || '').trim().slice(0, max);
+  const msg = { name: clean(b.name, 100), phone: clean(b.phone, 30), email: clean(b.email, 150), message: clean(b.message, 2000), lang: b.lang === 'bm' ? 'bm' : 'en' };
+  const en = msg.lang === 'en';
+  if (!msg.name) return res.status(400).json({ error: en ? 'Please enter your name.' : 'Sila masukkan nama anda.' });
+  if (!/^\S+@\S+\.\S+$/.test(msg.email)) return res.status(400).json({ error: en ? 'Please enter a valid email.' : 'Sila masukkan e-mel yang sah.' });
+  if (!msg.message) return res.status(400).json({ error: en ? 'Please write your message.' : 'Sila tulis mesej anda.' });
+  await db.insert('messages', msg);
+  res.json({ ok: true });
+}));
+app.get('/api/admin/messages', requireAdmin, wrap(async (req, res) => res.json(await db.all('messages'))));
+app.put('/api/admin/messages/:id', requireAdmin, wrap(async (req, res) => {
+  const u = await db.update('messages', req.params.id, { replied: !!(req.body || {}).replied });
+  u ? res.json(u) : res.status(404).json({ error: 'Not found.' });
+}));
+app.delete('/api/admin/messages/:id', requireAdmin, wrap(async (req, res) => res.json({ deleted: await db.remove('messages', req.params.id) })));
 app.get('/api/admin/stats', requireAdmin, wrap(async (req, res) => {
   res.json(await db.dashboardStats());   // admin_dashboard_stats() in prisma/security.sql
 }));

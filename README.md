@@ -41,6 +41,7 @@ a staff email in the customer sign-in pop-up).
 | Packages | Edit catering packages and what they include |
 | Chatbot Knowledge | Edit the FAQ answers the chatbot uses |
 | Inquiries | Every question customers asked the chatbot |
+| Messages | Messages sent from the Contact Us form; mark each one as replied |
 
 ---
 
@@ -105,7 +106,7 @@ public Supabase key directly can only do what a policy allows:
 |---|---|---|
 | `menu_items`, `events`, `packages`, `meals`, `event_types`, `faq` | read only | read only |
 | `bookings` | nothing | read **their own** only |
-| `admins`, `inquiries`, `themes`, `availability_overrides` | nothing | nothing |
+| `admins`, `inquiries`, `messages`, `themes`, `availability_overrides` | nothing | nothing |
 
 No one can insert, change or delete rows through the public key. The Express server connects as the database
 owner and does its own checks (above) before every change.
@@ -135,11 +136,12 @@ Defined in [`prisma/schema.prisma`](prisma/schema.prisma) (PostgreSQL on Supabas
 | `menu_items` | À-la-carte menu |
 | `event_types` | Hall booking types (birthday, engagement, corporate) |
 | `packages` | Catering packages (price per pax, inclusions) |
-| `meals` | 3-course meal choices for hall bookings |
+| `meals` | Not used any more: the Meal step now takes its dishes from `menu_items` (see `server/meals.js`) |
 | `events` | Public events with seats, price, deadline and poster |
 | `bookings` | Hall bookings (`kind = hall`) and event reservations (`kind = event`) |
 | `faq` | Chatbot knowledge base |
 | `inquiries` | Chatbot question log |
+| `messages` | Messages from the Contact Us form (admin dashboard > Messages) |
 | `themes` | Keyword themes for the offline menu recommender |
 | `availability_overrides` | Manual hall status for specific dates |
 

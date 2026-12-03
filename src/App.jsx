@@ -336,22 +336,41 @@ function EventsPage({ events, openEvent }) {
 function ContactForm({ toast, compact }) {
   const { lang, t } = useLang()
   const hint = k => compact ? t(k) : undefined
-  // show the confirmation, then clear every field for the next message
-  const send = e => {
+  const en = lang === 'en'
+  const [sending, setSending] = useState(false)
+  // save the message for the staff (admin dashboard > Messages), then clear the form
+  const send = async e => {
     e.preventDefault()
-    toast(lang === 'en' ? 'Message sent — we will reply soon!' : 'Mesej dihantar — kami akan balas!')
-    e.currentTarget.reset()
+    const form = e.currentTarget
+    const f = Object.fromEntries(new FormData(form))
+    if (!f.name.trim()) { toast(en ? 'Please enter your name' : 'Sila masukkan nama anda'); return }
+    if (!/^\S+@\S+\.\S+$/.test(f.email.trim())) { toast(en ? 'Please enter a valid email' : 'Sila masukkan e-mel yang sah'); return }
+    if (!f.message.trim()) { toast(en ? 'Please write your message' : 'Sila tulis mesej anda'); return }
+    setSending(true)
+    try {
+      const res = await fetch('/api/contact', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...f, lang }) })
+      const json = await res.json().catch(() => ({}))
+      if (!res.ok) { toast(json.error || (en ? 'Could not send your message' : 'Mesej tidak dapat dihantar')); return }
+      toast(en ? 'Message sent — we will reply soon!' : 'Mesej dihantar — kami akan balas!')
+      form.reset()
+    } catch {
+      toast(en ? 'No connection — please try again' : 'Tiada sambungan — sila cuba lagi')
+    } finally {
+      setSending(false)
+    }
   }
   return (
-    <form className="about-text" onSubmit={send}>
+    <form className="about-text" onSubmit={send} noValidate>
       <h3 style={{ fontSize: '1.7rem' }}>{t('send_msg')}</h3>
       <div className="form-grid" style={{ marginTop: 16 }}>
-        <div className="field"><label>{t('f_name')}</label><input type="text" placeholder={hint('f_name')} /></div>
-        <div className="field"><label>{t('f_phone')}</label><input type="tel" placeholder={hint('f_phone')} /></div>
-        <div className="field full"><label>{t('f_email')}</label><input type="email" placeholder={hint('f_email')} /></div>
-        <div className="field full"><label>{t('f_msg')}</label><textarea placeholder={hint('f_msg')}></textarea></div>
+        <div className="field"><label>{t('f_name')}</label><input name="name" type="text" placeholder={hint('f_name')} /></div>
+        <div className="field"><label>{t('f_phone')}</label><input name="phone" type="tel" placeholder={hint('f_phone')} /></div>
+        <div className="field full"><label>{t('f_email')}</label><input name="email" type="email" placeholder={hint('f_email')} /></div>
+        <div className="field full"><label>{t('f_msg')}</label><textarea name="message" placeholder={hint('f_msg')}></textarea></div>
       </div>
-      <button type="submit" className="btn btn-solid" style={{ marginTop: 16 }}>{t('send')}</button>
+      <button type="submit" className="btn btn-solid" style={{ marginTop: 16 }} disabled={sending}>
+        {sending ? (en ? 'Sending…' : 'Menghantar…') : t('send')}
+      </button>
     </form>
   )
 }
