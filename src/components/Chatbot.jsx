@@ -60,7 +60,7 @@ export default function Chatbot() {
 
   return (
     <>
-      <button className="chat-fab" onClick={toggle} aria-label={en ? 'Chat with Léa' : 'Sembang dengan Léa'}><img src="/public/images/lea.png" alt="" /></button>
+      <button className="chat-fab" onClick={toggle} aria-label={en ? 'Chat with Léa' : 'Sembang dengan Léa'}><img src="/images/lea.png" alt="" /></button>
       <div className={'chat-panel' + (open ? ' show' : '')}>
         <div className="chat-top">
           <div className="av"><img src="/images/lea.png" alt="Léa" /></div>
