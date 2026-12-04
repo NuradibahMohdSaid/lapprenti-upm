@@ -19,7 +19,7 @@ export default function Admin() {
   const [loggedIn, setLoggedIn] = useState(false)
   const [adminName, setAdminName] = useState(() => staff.get()?.name || 'Marketing Team')
   const [view, setView] = useState('dashboard')
-  const [email, setEmail] = useState('admin@lapprenti-upm.my')
+  const [email, setEmail] = useState('lapprentirestaurant.upm@gmail.com')
   const [pass, setPass] = useState('admin123')
   const [toastMsg, setToastMsg] = useState('')
   const [toastOn, setToastOn] = useState(false)
@@ -139,7 +139,7 @@ export default function Admin() {
           <div className="card">
             <h1>Lapprenti UPM</h1>
             <p className="sub">Marketing Team · Admin Dashboard</p>
-            <div className="hint">Demo login — admin@lapprenti-upm.my / admin123</div>
+            <div className="hint">Demo login — lapprentirestaurant.upm@gmail.com / admin123</div>
             <div className="field"><label>Email</label><input type="email" value={email} onChange={e => setEmail(e.target.value)} /></div>
             <div className="field"><label>Password</label>
               <input type="password" value={pass} onChange={e => setPass(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') login() }} /></div>
