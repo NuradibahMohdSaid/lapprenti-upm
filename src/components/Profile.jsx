@@ -2,6 +2,7 @@
 import { useEffect, useState } from 'react'
 import { useLang } from '../i18n.js'
 import { customer } from '../auth.js'
+import { AddToCalendar } from '../gcal.jsx'
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 
@@ -53,6 +54,10 @@ function BookingCard({ b, eventTypes, upcoming }) {
           {b.status === 'cancelled' && <span className="bk-status">{t('cancelled')}</span>}
         </div>
         {upcoming && start && b.status !== 'cancelled' && <Countdown to={start.getTime()} />}
+        {upcoming && b.status !== 'cancelled' && (
+          <AddToCalendar label={t('add_gcal')} className="bk-gcal" date={b.date} time={b.time} hours={b.duration}
+            title={`${b.eventName || typeName || 'Booking'} – L'apprenti`} venue={b.venue} bookingRef={b.ref} guests={b.guests} />
+        )}
       </div>
     </div>
   )

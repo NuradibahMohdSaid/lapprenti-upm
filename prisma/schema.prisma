@@ -148,6 +148,7 @@ model Booking {
   customerJob     String    @default("")
   customerBill    String    @default("")
   reminderSent    DateTime?
+  calendarEventId String    @default("")   // Google Calendar event for this hall booking
   createdAt       DateTime  @default(now())
   seq             Int       @default(autoincrement())
 

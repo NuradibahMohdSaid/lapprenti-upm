@@ -1,6 +1,6 @@
-# Lapprenti UPM — Restaurant & Event Reservation System
+# L'apprenti UPM — Restaurant & Event Reservation System
 
-A Final Year Project (FYP) for **Lapprenti UPM**, the training restaurant of Universiti Putra Malaysia (UPM Serdang).
+A Final Year Project (FYP) for **L'apprenti UPM**, the training restaurant of Universiti Putra Malaysia (UPM Serdang).
 It is a full-stack **Progressive Web App (PWA)** where customers can browse the menu, book the event hall,
 join public events, and chat with a **Gemini AI assistant**, while the marketing team manages everything
 from an **admin dashboard**.

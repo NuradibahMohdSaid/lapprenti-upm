@@ -2,6 +2,7 @@
 import { useLang } from '../i18n.js'
 import { customer as session } from '../auth.js'
 import DateTimePicker from './DateTimePicker.jsx'
+import { AddToCalendar } from '../gcal.jsx'
 
 /* the whole booking state lives in App (so the calendar and AI pop-ups can fill it in) */
 export const defaultR = () => ({
@@ -284,7 +285,11 @@ export default function Formpage({ R, setR, data, user, toast, onScrollToWizard,
       <h2>{t('confirmed')}</h2>
       <div className="ref">{t('ref_no')}: {R.booking.ref}</div>
       <p style={{ maxWidth: 420, margin: '0 auto', color: 'var(--muted)' }}>{t('confirm_msg')}</p>
-      <div style={{ marginTop: 24 }}><button className="btn btn-solid" onClick={() => setR(defaultR())}>{t('new_booking')}</button></div>
+      <div style={{ marginTop: 24, display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
+        <AddToCalendar label={t('add_gcal')} date={R.date} time={R.time} hours={R.duration} bookingRef={R.booking.ref} guests={R.guests}
+          title={`${R.eventName || et?.name || t('book_your_event')} – L'apprenti`} />
+        <button className="btn btn-solid" onClick={() => setR(defaultR())}>{t('new_booking')}</button>
+      </div>
     </div>
   )
 

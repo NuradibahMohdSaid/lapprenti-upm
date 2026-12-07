@@ -25,6 +25,7 @@ const mailer = require('./mailer');
 const reminders = require('./reminders');
 const storage = require('./storage');
 const auth = require('./auth');
+const calendar = require('./calendar');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -327,8 +328,8 @@ async function keywordChat(message, L) {
       : 'Hai! Saya boleh bantu dengan ketersediaan, menu, acara dan tempahan.';
   }
   return L === 'en'
-    ? 'I pull answers from our menus, event calendar and FAQ. Could you rephrase, or reach our team at lappretirestaurant.upm@gmail.com?'
-    : 'Saya ambil jawapan dari menu, kalendar dan FAQ. Cuba semula atau emel lappretirestaurant.upm@gmail.com.';
+    ? 'I pull answers from our menus, event calendar and FAQ. Could you rephrase, or reach our team at events@lapprenti-upm.my?'
+    : 'Saya ambil jawapan dari menu, kalendar dan FAQ. Cuba semula atau emel events@lapprenti-upm.my.';
 }
 
 app.post('/api/chat', wrap(async (req, res) => {
@@ -375,8 +376,19 @@ app.post('/api/bookings', optionalUser, wrap(async (req, res) => {
     customer: b.customer || {}, payment: b.payment || 'qr',
     account: req.user ? req.user.email : '',   // the signed-in customer (from their Supabase session)
   });
+  booking.calendarEventId = await addToCalendar(booking, pkg);   // the team's Google Calendar (skipped when not set up)
   res.json({ ok: true, booking });
 }));
+
+/* put a hall booking in the restaurant's Google Calendar and remember the event, so a cancel can remove it */
+async function addToCalendar(booking, pkg) {
+  if (!calendar.calendarEnabled() || booking.kind === 'event') return '';
+  const type = booking.eventType ? await db.find('eventTypes', booking.eventType).catch(() => null) : null;
+  if (!pkg && booking.packageId) pkg = await db.find('packages', booking.packageId).catch(() => null);
+  const eventId = await calendar.addBooking(booking, { typeName: type?.name || '', packageName: pkg?.name || '' });
+  if (eventId) await db.update('bookings', booking.id, { calendarEventId: eventId });
+  return eventId;
+}
 /* the signed-in customer's own bookings (profile page) — matched by login email or contact email */
 app.get('/api/my-bookings', requireUser, wrap(async (req, res) => {
   const email = req.user.email;   // from the session — you can only see your own bookings
@@ -384,8 +396,17 @@ app.get('/api/my-bookings', requireUser, wrap(async (req, res) => {
 }));
 app.get('/api/bookings', requireAdmin, wrap(async (req, res) => res.json(await db.all('bookings'))));
 app.put('/api/bookings/:id', requireAdmin, wrap(async (req, res) => {
-  const updated = await db.update('bookings', req.params.id, req.body || {});
-  updated ? res.json(updated) : res.status(404).json({ error: 'Not found.' });
+  const { calendarEventId, ...changes } = req.body || {};   // eslint-disable-line no-unused-vars -- only the server sets this
+  const before = await db.find('bookings', req.params.id);
+  if (!before) return res.status(404).json({ error: 'Not found.' });
+  let updated = await db.update('bookings', req.params.id, changes);
+  /* keep the Google Calendar in step: a cancelled booking leaves it, a re-confirmed one comes back */
+  if (changes.status === 'cancelled' && before.calendarEventId) {
+    if (await calendar.removeEvent(before.calendarEventId)) updated = await db.update('bookings', updated.id, { calendarEventId: '' });
+  } else if (changes.status && changes.status !== 'cancelled' && before.status === 'cancelled' && !before.calendarEventId) {
+    updated.calendarEventId = await addToCalendar(updated);
+  }
+  res.json(updated);
 }));
 
 /* =========================================================
@@ -477,7 +498,10 @@ if (require.main === module) {
       : 'offline fallback (set GEMINI_API_KEY in .env for real AI — free at aistudio.google.com/apikey)'}`);
     console.log(`   Reminders ->  ${mailer.mailEnabled()
       ? 'ON — emails customers the day before their event (checked every 15 min while running)'
-      : 'off (needs the same Gmail settings)'}\n`);
+      : 'off (needs the same Gmail settings)'}`);
+    console.log(`   Calendar  ->  ${calendar.calendarEnabled()
+      ? `ON — hall bookings go into Google Calendar ${process.env.GOOGLE_CALENDAR_ID}`
+      : 'off (set GOOGLE_CALENDAR_ID + GOOGLE_SERVICE_ACCOUNT_EMAIL + GOOGLE_PRIVATE_KEY)'}\n`);
     reminders.startReminders({ db, mailer });
   });
 }

@@ -60,7 +60,7 @@ export const I18N = {
   event_theme:["Event Theme","Tema Acara"],get_rec:["Get Recommendation","Dapatkan Cadangan"],
   ai_assistant:["AI Assistant · RAG-powered","Pembantu AI · RAG"],
   use_set:["Use this set","Guna set ini"],
-  my_bookings:["My Bookings","Tempahan Saya"],bk_upcoming:["Upcoming","Akan Datang"],bk_past:["Past","Lepas"],
+  my_bookings:["My Bookings","Tempahan Saya"],add_gcal:["Add to Google Calendar","Tambah ke Google Calendar"],bk_upcoming:["Upcoming","Akan Datang"],bk_past:["Past","Lepas"],
   no_upcoming:["You have no upcoming bookings yet.","Anda belum ada tempahan akan datang."],no_past:["No past bookings yet.","Tiada tempahan lepas."],
   starts_in:["Starts in","Bermula dalam"],cd_days:["Days","Hari"],cd_hours:["Hours","Jam"],cd_mins:["Mins","Minit"],cd_secs:["Secs","Saat"],
   cancelled:["Cancelled","Dibatalkan"],verified_acc:["Email verified","Emel disahkan"],

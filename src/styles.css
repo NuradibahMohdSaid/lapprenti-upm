@@ -510,3 +510,5 @@ footer{background:var(--maroon-900);color:var(--cream);padding:70px 0 30px}
 .when-summary.ok{color:var(--maroon-800);border-style:solid;border-color:var(--brass-soft);font-weight:500}
 @media(max-width:860px){.when-picker{grid-template-columns:1fr}}
 @media(max-width:480px){.dc-cell{min-height:42px}.dc-cell .dc-tag{font-size:.46rem}.dc-nav .dc-today{display:none}}
+.bk-gcal{display:inline-block;margin-top:10px;font-size:.78rem;color:var(--maroon-800);text-decoration:underline;text-underline-offset:3px}
+.bk-gcal:hover{color:var(--brass-deep)}

@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { useLang } from '../i18n.js'
 import { customer } from '../auth.js'
+import { AddToCalendar } from '../gcal.jsx'
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
@@ -121,7 +122,9 @@ export default function EventPage({ eventId, user, go, toast, openLogin, onReser
                 <p>{done.guests} × RM{ev.price} = <b>RM{done.total}</b></p>
                 <p className="ref">{t('ref_no')} <b>{done.ref}</b></p>
                 <p className="note">{t('ev_reserved_note')}</p>
-                <button className="btn btn-solid" onClick={() => go('profile')}>{t('my_bookings')}</button>
+                <AddToCalendar label={t('add_gcal')} className="btn btn-solid" date={ev.date} time={ev.start} end={ev.end}
+                  title={ev.title} venue={ev.venue} bookingRef={done.ref} guests={done.guests} />
+                <button className="btn btn-ghost" onClick={() => go('profile')}>{t('my_bookings')}</button>
                 <button className="btn btn-ghost" onClick={() => go('events')}>{t('ev_back')}</button>
               </div>
             ) : closedMsg ? (
