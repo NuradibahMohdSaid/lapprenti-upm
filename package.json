@@ -15,7 +15,8 @@
     "start": "node server/server.js",
     "postinstall": "prisma generate",
     "db:setup": "node server/setup-db.js",
-    "db:reset": "node server/setup-db.js --reset"
+    "db:reset": "node server/setup-db.js --reset",
+    "calendar:sync": "node server/calendar-sync.js"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",

@@ -3,6 +3,7 @@
  *
  * A new hall booking becomes a calendar event (title, time, guests, package, meal and the
  * customer's contact details); cancelling the booking in the admin dashboard deletes it.
+ * Each restaurant event the team publishes gets one entry too, showing how many seats are booked.
  *
  * Signs in to Google as a service account (no extra npm package: the token request is signed
  * with Node's own crypto). Needs, in server/.env or Vercel's Environment Variables:
@@ -137,4 +138,60 @@ async function removeEvent(eventId) {
   }
 }
 
-module.exports = { calendarEnabled, addBooking, removeEvent, eventFor, signedAssertion, _resetToken: () => { cached = null; } };
+/* ---------- restaurant events (published in the admin "Events" section) ----------
+   One calendar entry per event, kept up to date: edited when staff edit the event or seats are
+   reserved, deleted when the event is deleted. The calendar entry's id comes from the event's own
+   id, so no extra database column is needed to find it again. */
+const showId = id => 'lapevt' + Buffer.from(String(id)).toString('hex');   // Google allows 0-9 and a-v
+
+function showFor(e, taken = 0) {
+  const seats = parseInt(e.seats) || 0;
+  const lines = [
+    `Restaurant event${e.organiser ? ` by ${e.organiser}` : ''}`,
+    `Seats booked: ${taken}${seats ? ` / ${seats}` : ''}`,
+    `Price: RM ${(Number(e.price) || 0).toLocaleString('en-MY')} per person`,
+    e.deadline ? `Reserve by: ${e.deadline.replace('T', ' ')}` : null,
+    e.contact ? `Contact: ${e.contact}` : null,
+    e.menu ? `\nMenu\n${String(e.menu).split('\n').map(l => l.trim()).filter(Boolean).map(l => '  ' + l).join('\n')}` : null,
+    e.description ? `\n${e.description}` : null,
+    '',
+    'Added automatically by the L\'apprenti booking system. Edit or delete the event in the admin dashboard to change this entry.',
+  ].filter(l => l !== null);
+  const hours = (() => {
+    if (!e.end) return 3;
+    const [h1, m1] = e.start.split(':').map(Number), [h2, m2] = e.end.split(':').map(Number);
+    const diff = (h2 * 60 + m2 - h1 * 60 - m1) / 60;
+    return diff > 0 ? diff : 3;
+  })();
+  return {
+    summary: `${e.title} – ${taken}${seats ? `/${seats}` : ''} seats booked`,
+    location: e.venue || "L'apprenti Restaurant, UPM",
+    description: lines.join('\n'),
+    ...times(e.date, e.start, hours),
+    status: 'confirmed',
+    colorId: '5',   // yellow, so restaurant events stand apart from hall bookings
+    extendedProperties: { private: { restaurantEvent: String(e.id) } },
+  };
+}
+
+/* add or update an event's calendar entry; true when it worked */
+async function syncShow(e, taken) {
+  if (!calendarEnabled() || !e || !e.date || !e.start) return false;
+  const body = showFor(e, taken);
+  try {
+    try {
+      await call('PUT', '/events/' + showId(e.id), body);   // already there (a deleted one comes back too)
+    } catch (err) {
+      if (err.status !== 404) throw err;
+      await call('POST', '/events', { id: showId(e.id), ...body });   // first time
+    }
+    return true;
+  } catch (err) {
+    console.error('[calendar] could not save event', e.title, '-', err.message);
+    return false;
+  }
+}
+
+const removeShow = id => removeEvent(showId(id));
+
+module.exports = { calendarEnabled, addBooking, removeEvent, eventFor, syncShow, removeShow, showFor, showId, signedAssertion, _resetToken: () => { cached = null; } };

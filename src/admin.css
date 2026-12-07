@@ -69,6 +69,8 @@ tr:hover td{background:var(--cream-2)}
 .pill{font-size:.6rem;letter-spacing:.08em;text-transform:uppercase;padding:3px 9px;border-radius:20px;font-weight:500}
 .pill.confirmed{background:#dff0e4;color:#2e7d4f}
 .pill.cancelled{background:#f3e3e0;color:#b05a4e}
+.pill.new{background:#8E0B10;color:#fff;margin-left:8px;vertical-align:middle}
+tr.is-new td{background:#fbf3e4}
 .pill.pending{background:#f6efd9;color:#a8862e}
 .inline-edit{display:flex;gap:8px;flex-wrap:wrap;align-items:flex-end;background:var(--cream-2);border:1px dashed var(--line);border-radius:10px;padding:14px;margin-bottom:16px}
 .inline-edit .field{display:flex;flex-direction:column;gap:4px}

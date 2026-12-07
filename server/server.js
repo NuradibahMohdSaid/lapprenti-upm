@@ -130,6 +130,7 @@ app.post('/api/events/:id/reserve', requireUser, wrap(async (req, res) => {
       eventId: e.id, guests, name, phone, email,
       special: String(b.dietary || ''), payment: String(b.payment || 'qr'), account: req.user.email,
     });
+    await showInCalendar(e.id);   // the team's calendar shows the new seat count
     res.json({ ok: true, booking });
   } catch (err) {
     if (err.seatsLeft !== undefined) return res.status(400).json({ error: `Only ${err.seatsLeft} seat(s) left.` });
@@ -380,6 +381,15 @@ app.post('/api/bookings', optionalUser, wrap(async (req, res) => {
   res.json({ ok: true, booking });
 }));
 
+/* add or refresh a restaurant event's entry in the team's Google Calendar, with its seats booked so far */
+async function showInCalendar(eventId) {
+  if (!calendar.calendarEnabled() || !eventId) return;
+  const e = await db.find('events', eventId).catch(() => null);
+  if (!e) return;
+  const taken = (await activeEventBookings({ eventId: e.id })).reduce((s, b) => s + (parseInt(b.guests) || 0), 0);
+  await calendar.syncShow(e, taken);
+}
+
 /* put a hall booking in the restaurant's Google Calendar and remember the event, so a cancel can remove it */
 async function addToCalendar(booking, pkg) {
   if (!calendar.calendarEnabled() || booking.kind === 'event') return '';
@@ -406,6 +416,7 @@ app.put('/api/bookings/:id', requireAdmin, wrap(async (req, res) => {
   } else if (changes.status && changes.status !== 'cancelled' && before.status === 'cancelled' && !before.calendarEventId) {
     updated.calendarEventId = await addToCalendar(updated);
   }
+  if (before.kind === 'event' && changes.status && changes.status !== before.status) await showInCalendar(before.eventId);   // seat count changed
   res.json(updated);
 }));
 
@@ -413,12 +424,21 @@ app.put('/api/bookings/:id', requireAdmin, wrap(async (req, res) => {
    ADMIN CRUD  (menu / events / packages / faq)
 ========================================================= */
 ['menu', 'events', 'packages', 'faq'].forEach(col => {
-  app.post(`/api/admin/${col}`, requireAdmin, wrap(async (req, res) => res.json(await db.insert(col, req.body || {}))));
+  app.post(`/api/admin/${col}`, requireAdmin, wrap(async (req, res) => {
+    const saved = await db.insert(col, req.body || {});
+    if (col === 'events') await showInCalendar(saved.id);
+    res.json(saved);
+  }));
   app.put(`/api/admin/${col}/:id`, requireAdmin, wrap(async (req, res) => {
     const u = await db.update(col, req.params.id, req.body || {});
+    if (u && col === 'events') await showInCalendar(u.id);
     u ? res.json(u) : res.status(404).json({ error: 'Not found.' });
   }));
-  app.delete(`/api/admin/${col}/:id`, requireAdmin, wrap(async (req, res) => res.json({ deleted: await db.remove(col, req.params.id) })));
+  app.delete(`/api/admin/${col}/:id`, requireAdmin, wrap(async (req, res) => {
+    const deleted = await db.remove(col, req.params.id);
+    if (col === 'events' && calendar.calendarEnabled()) await calendar.removeShow(req.params.id);
+    res.json({ deleted });
+  }));
 });
 app.get('/api/admin/inquiries', requireAdmin, wrap(async (req, res) => res.json(await db.all('inquiries'))));
 
@@ -500,7 +520,7 @@ if (require.main === module) {
       ? 'ON — emails customers the day before their event (checked every 15 min while running)'
       : 'off (needs the same Gmail settings)'}`);
     console.log(`   Calendar  ->  ${calendar.calendarEnabled()
-      ? `ON — hall bookings go into Google Calendar ${process.env.GOOGLE_CALENDAR_ID}`
+      ? `ON — hall bookings and restaurant events go into Google Calendar ${process.env.GOOGLE_CALENDAR_ID}`
       : 'off (set GOOGLE_CALENDAR_ID + GOOGLE_SERVICE_ACCOUNT_EMAIL + GOOGLE_PRIVATE_KEY)'}\n`);
     reminders.startReminders({ db, mailer });
   });

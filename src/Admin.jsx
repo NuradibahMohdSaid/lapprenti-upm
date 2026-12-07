@@ -19,7 +19,7 @@ export default function Admin() {
   const [loggedIn, setLoggedIn] = useState(false)
   const [adminName, setAdminName] = useState(() => staff.get()?.name || 'Marketing Team')
   const [view, setView] = useState('dashboard')
-  const [email, setEmail] = useState('lapprentirestaurant.upm@gmail.com')
+  const [email, setEmail] = useState('admin@lapprenti-upm.my')
   const [pass, setPass] = useState('admin123')
   const [toastMsg, setToastMsg] = useState('')
   const [toastOn, setToastOn] = useState(false)
@@ -104,12 +104,16 @@ export default function Admin() {
     setCounts(c)
   }, [api, toast])
 
-  /* check now, then every 30 seconds while signed in */
+  /* check now, every 30 seconds while signed in, and straight away when staff come back to this tab
+     (browsers slow timers down in background tabs, so a booking made in another tab shows up at once) */
   useEffect(() => {
     if (!loggedIn) return
     refreshCounts()
     const timer = setInterval(refreshCounts, 30000)
-    return () => clearInterval(timer)
+    const onBack = () => { if (document.visibilityState === 'visible') refreshCounts() }
+    document.addEventListener('visibilitychange', onBack)
+    window.addEventListener('focus', onBack)
+    return () => { clearInterval(timer); document.removeEventListener('visibilitychange', onBack); window.removeEventListener('focus', onBack) }
   }, [loggedIn, refreshCounts])
 
   /* the browser tab shows the total too, e.g. "(3) Lapprenti UPM — Admin Dashboard" */
@@ -119,10 +123,12 @@ export default function Admin() {
     document.title = total ? `(${total}) ${base}` : base
   }, [counts])
 
-  /* opening Bookings or Inquiries clears its badge */
+  /* opening Bookings or Inquiries clears its badge; the rows that were new keep a NEW tag while the page is open */
+  const [newSince, setNewSince] = useState({})
   const openView = key => {
     setView(key)
     if (key === 'bookings' || key === 'inquiries') {
+      if (view !== key) { const last = seenTime(key); setNewSince(n => ({ ...n, [key]: last })) }   // the last visit, read before it is reset
       markSeen(key)
       lastCounts.current = lastCounts.current && { ...lastCounts.current, [key]: 0 }
       setCounts(c => ({ ...c, [key]: 0 }))
@@ -139,7 +145,7 @@ export default function Admin() {
           <div className="card">
             <h1>Lapprenti UPM</h1>
             <p className="sub">Marketing Team · Admin Dashboard</p>
-            <div className="hint">Demo login — lapprentirestaurant.upm@gmail.com / admin123</div>
+            <div className="hint">Demo login — admin@lapprenti-upm.my / admin123</div>
             <div className="field"><label>Email</label><input type="email" value={email} onChange={e => setEmail(e.target.value)} /></div>
             <div className="field"><label>Password</label>
               <input type="password" value={pass} onChange={e => setPass(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') login() }} /></div>
@@ -171,7 +177,7 @@ export default function Admin() {
           {loggedIn && (
             <section className="view show">
               {view === 'dashboard' && <Dashboard {...props} />}
-              {view === 'bookings' && <Bookings {...props} />}
+              {view === 'bookings' && <Bookings {...props} newSince={newSince.bookings} newCount={counts.bookings} />}
               {view === 'menu' && <MenuView {...props} />}
               {view === 'events' && <EventsView {...props} />}
               {view === 'packages' && <PackagesView {...props} />}
@@ -224,8 +230,15 @@ function Dashboard({ api }) {
 }
 
 /* ---------- bookings ---------- */
-function Bookings({ api, toast }) {
+function Bookings({ api, toast, newSince, newCount }) {
   const [list, reload] = useLoad(api, '/api/bookings')
+  /* a booking that arrives while this page is open: load the table again so it appears at the top */
+  const firstCount = useRef(true)
+  useEffect(() => {
+    if (firstCount.current) { firstCount.current = false; return }
+    if (newCount > 0) reload()
+  }, [newCount])   // eslint-disable-line react-hooks/exhaustive-deps
+  const isNew = b => newSince && b.createdAt && new Date(b.createdAt) > new Date(newSince)
   const setStatus = async (id, status) => {
     await api('/api/bookings/' + id, 'PUT', { status })
     toast('Booking ' + status); reload()
@@ -238,8 +251,8 @@ function Bookings({ api, toast }) {
         <thead><tr><th>Ref</th><th>Event</th><th>Date / Time</th><th>Guests</th><th>Package</th><th>Payment</th><th>Status</th><th>Actions</th></tr></thead>
         <tbody>
           {rows.map(b => (
-            <tr key={b.id}>
-              <td><b>{b.ref}</b></td>
+            <tr key={b.id} className={isNew(b) ? 'is-new' : ''}>
+              <td><b>{b.ref}</b>{isNew(b) && <span className="pill new">New</span>}</td>
               <td>{b.kind === 'event' ? 'Event seats' : b.eventType}{b.eventName ? <><br /><small style={{ color: 'var(--muted)' }}>{b.eventName}</small></> : null}</td>
               <td>{b.date || '—'} {b.time || ''}</td>
               <td>{b.guests} pax</td>
