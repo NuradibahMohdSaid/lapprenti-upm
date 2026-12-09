@@ -39,7 +39,7 @@ export const I18N = {
   need_invoice:["Need a billing invoice?","Perlukan invois bil?"],f_company:["Company / Department","Syarikat / Jabatan"],f_jobid:["Job / Cost Centre ID","ID Pusat Kos"],f_billaddr:["Billing Address","Alamat Bil"],
   pay_qr:["QR Payment","Bayaran QR"],pay_bank:["Bank Transfer","Pindahan Bank"],pay_journal:["Journal Billing","Bil Jurnal"],
   qr_hint:["Scan with any banking app to pay.","Imbas dengan aplikasi bank untuk bayar."],
-  bank_hint:["Transfer to Lapprenti UPM · Maybank 5123 4567 8901, then upload your receipt.","Pindahkan ke Lapprenti UPM · Maybank 5123 4567 8901, kemudian muat naik resit."],
+  bank_hint:["Transfer to L'apprenti UPM · Maybank 5123 4567 8901, then upload your receipt.","Pindahkan ke Lapprenti UPM · Maybank 5123 4567 8901, kemudian muat naik resit."],
   journal_hint:["For internal UPM departments — enter your cost centre for inter-account billing.","Untuk jabatan dalaman UPM — masukkan pusat kos untuk bil antara akaun."],
   confirm_booking:["Confirm Booking","Sahkan Tempahan"],
   confirmed:["Reservation Confirmed!","Tempahan Disahkan!"],
