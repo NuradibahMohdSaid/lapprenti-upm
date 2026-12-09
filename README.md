@@ -18,24 +18,24 @@ A bilingual Progressive Web App (PWA) for **L'apprenti Restaurant, Universiti Pu
 ### Screenshots
 Home and Léa, the chatbot |
 :--------------------------:|
-![home and chatbot](docs/screenshots/home-chat.png) |
+![home and chatbot](public/images/screenshots/home-chat.png) |
 
 Hall booking: date and time | Hall booking: meal
 :---------------------------:|:------------------:
-![event info step](docs/screenshots/event-info.png) | ![meal step](docs/screenshots/meal.png)
+![event info step](public/images/screenshots/event-info.png) | ![meal step](public/images/screenshots/meal.png)
 
 Events |
 :------:|
-![events](docs/screenshots/events.png) |
+![events](public/images/screenshots/events.png) |
 
 Admin dashboard |
 :---------------:|
-![admin dashboard](docs/screenshots/admin-dashboard.png) |
-![admin bookings](docs/screenshots/admin-bookings.png) |
+![admin dashboard](public/images/screenshots/admin-dashboard.png) |
+![admin bookings](public/images/screenshots/admin-bookings.png) |
 
 On a phone |
 :----------:|
-<img src="docs/screenshots/mobile.png" alt="mobile view" width="300"> |
+<img src="public/images/screenshots/mobile.png" alt="mobile view" width="300"> |
 
 ### Used Languages
 * JavaScript
