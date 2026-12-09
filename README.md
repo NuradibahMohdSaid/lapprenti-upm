@@ -60,6 +60,5 @@ On a phone |
 ### Status 
 This project is still in development (Final Year Project). Testing and user acceptance testing are in progress, so features may change.
 
-
 ### About
-Final Year Project, Bachelor of Computer Science (Multimedia Computing), Universiti Putra Malaysia, by Nuradibah binti Mohd Said.
+Final Year Project, Bachelor of Computer Science (Multimedia Computing) with Honours, Universiti Putra Malaysia, by Nuradibah binti Mohd Said.
