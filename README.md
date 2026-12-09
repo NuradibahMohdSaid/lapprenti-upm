@@ -5,7 +5,7 @@ A bilingual Progressive Web App (PWA) for **L'apprenti Restaurant, Universiti Pu
 
 ### Features 💡
 * Hall booking in 5 steps: event info → package → meal → customer info → payment method
-* Live availability calendar (available / pending / booked)
+* Live availability calendar ( available / pending / booked )
 * Event seat reservations that close automatically at the deadline or when seats run out
 * **Léa**, a RAG chatbot (Google Gemini) that answers only from the restaurant's own data
 * AI menu recommendations by theme, using only dishes on the real menu
