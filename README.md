@@ -4,7 +4,7 @@ A bilingual Progressive Web App (PWA) for **L'apprenti Restaurant, Universiti Pu
 **Live demo:** https://lapprenti-upm.vercel.app
 
 ### Features 💡
-* Hall booking in 5 steps: event info → package → meal → customer info → payment
+* Hall booking in 5 steps: event info → package → meal → customer info → payment method
 * Live availability calendar (available / pending / booked)
 * Event seat reservations that close automatically at the deadline or when seats run out
 * **Léa**, a RAG chatbot (Google Gemini) that answers only from the restaurant's own data
@@ -60,7 +60,6 @@ On a phone |
 ### Status 
 This project is still in development (Final Year Project). Testing and user acceptance testing are in progress, so features may change.
 
-How it works (architecture, security, database, AI): [docs/TECHNICAL-GUIDE.md](docs/TECHNICAL-GUIDE.md)
 
 ### About
 Final Year Project, Bachelor of Computer Science (Multimedia Computing), Universiti Putra Malaysia, by Nuradibah binti Mohd Said.
