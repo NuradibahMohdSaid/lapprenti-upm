@@ -57,23 +57,9 @@ On a phone |
 ### Hosting
 * Vercel (website, serverless API and a daily reminder job)
 
-### Installation 🔌
-1. Clone the project:
+### Status 
+This project is still in development (Final Year Project). Testing and user acceptance testing are in progress, so features may change.
 
-       git clone <this repository's URL>
-2. Install the packages:
-
-       npm install
-3. Copy `server/.env.example` to `server/.env` and fill in your own Supabase, Gemini and Gmail settings. Never commit `server/.env`.
-4. Create the tables and starting data:
-
-       npm run db:setup
-5. Run it:
-
-       npm run server     # API on http://localhost:3000
-       npm run dev        # website on http://localhost:5173
-
-Step-by-step setup (Supabase, Gmail, Vercel): [SETUP-GUIDE.md](SETUP-GUIDE.md)
 How it works (architecture, security, database, AI): [docs/TECHNICAL-GUIDE.md](docs/TECHNICAL-GUIDE.md)
 
 ### About
