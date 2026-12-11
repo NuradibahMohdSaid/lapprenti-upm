@@ -62,7 +62,8 @@ export default function App() {
     setModal(null)
     toast((lang === 'en' ? 'Date selected: ' : 'Tarikh dipilih: ') + iso)
     go('reservation')
-    setR(r => ({ ...r, date: iso, step: 0, booking: null, eventType: r.eventType || data.eventTypes[0]?.id || null }))
+    // keep the date; the customer chooses the event type themselves (an earlier choice of theirs is kept)
+    setR(r => ({ ...r, date: iso, step: 0, booking: null }))
     scrollToWizard()
   }
   /* AI set -> pick its three courses in the meal step, leaving only the drinks */
