@@ -33,3 +33,7 @@ server/data/
 
 # vercel cli
 .vercel
+
+# Google service account key (contains a private key) - never commit
+lapprentiupm-*.json
+*service-account*.json
