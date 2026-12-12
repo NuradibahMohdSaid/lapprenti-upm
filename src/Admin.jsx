@@ -1,6 +1,7 @@
 /* Admin.jsx — Lapprenti UPM marketing-team dashboard (login gate + 8 views) */
-import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
-import AdminDashboard from './AdminDashboard.jsx'
+import { Fragment, Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
+// the Dashboard (and its chart library) loads as its own file, so the rest of the admin page stays small
+const AdminDashboard = lazy(() => import('./AdminDashboard.jsx'))
 import { staff } from './auth.js'
 
 const VIEWS = [
@@ -178,7 +179,7 @@ export default function Admin() {
           </div>
           {loggedIn && (
             <section className="view show">
-              {view === 'dashboard' && <AdminDashboard api={api} go={openView} />}
+              {view === 'dashboard' && <Suspense fallback={<p className="dash-empty">Loading dashboard…</p>}><AdminDashboard api={api} go={openView} /></Suspense>}
               {view === 'bookings' && <Bookings {...props} newSince={newSince.bookings} newCount={counts.bookings} />}
               {view === 'menu' && <MenuView {...props} />}
               {view === 'events' && <EventsView {...props} />}
