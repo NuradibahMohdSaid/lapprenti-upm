@@ -53,7 +53,7 @@ export const I18N = {
   ref_no:["Reference","Rujukan"],new_booking:["Make Another Booking","Buat Tempahan Lain"],
   get_in_touch:["Get In Touch","Hubungi Kami"],contact_us:["Contact Us","Hubungi Kami"],
   contact_sub:["Questions about availability, menus or packages? Reach us directly or ask our assistant.","Soalan tentang ketersediaan, menu atau pakej? Hubungi kami atau tanya pembantu kami."],
-  contacts:["Contacts","Hubungan"],working_hours:["Working Hours","Waktu Operasi"],mon_thu:["Monday – Thursday","Isnin – Khamis"],friday:["Friday","Jumaat"],weekend:["Saturday – Sunday","Sabtu – Ahad"],
+  contacts:["Contacts","Hubungan"],working_hours:["Working Hours","Waktu Operasi"],monday_friday:["Monday – Friday","Isnin – Jumaat"],
   send_msg:["Send a Message","Hantar Mesej"],f_msg:["Message","Mesej"],send:["Send Message","Hantar Mesej"],socials:["Socials","Media Sosial"],
   foot_about:["Exquisite dining experiences and bespoke event catering since 1989.","Pengalaman menjamu selera istimewa dan katering acara sejak 1989."],
   foot_rights:["All rights reserved · Prototype (localhost)","Hak cipta terpelihara · Prototaip (localhost)"],

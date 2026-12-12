@@ -390,10 +390,10 @@ function Contact({ toast }) {
         <div className="about-wrap" style={{ alignItems: 'flex-start' }}>
           <div className="about-text">
             <h3 style={{ fontSize: '1.7rem' }}>{t('contacts')}</h3>
-            <p style={{ marginTop: 10 }}>+60 13-585 8669<br />lappretirestaurant.upm@gmail.com<br />Faculty of Food Science and Technology, UPM Serdang, Selangor</p>
+            <p style={{ marginTop: 10 }}>+60 13-585 8669<br />lapprentirestaurant.upm@gmail.com<br />Faculty of Food Science and Technology, UPM Serdang, Selangor</p>
             <h3 style={{ fontSize: '1.7rem', marginTop: 26 }}>{t('working_hours')}</h3>
             <p style={{ marginTop: 10 }}>
-              <span>{t('monday_friday')}</span>: 8am – 5pm
+              <span>{t('Monday - Friday')}</span>: 8am – 5pm
             </p>
           </div>
           <ContactForm toast={toast} />
@@ -413,7 +413,7 @@ function Footer() {
           <div className="logo">L'APPRENTI<small style={{ color: 'var(--brass)' }}>Restaurant · Catering · UPM</small></div>
           <p style={{ marginTop: 14, maxWidth: 240 }}>{t('foot_about')}</p>
         </div>
-        <div><h4>{t('contacts')}</h4><ul><li>+60 13-585 8669</li><li>lappretirestaurant.upm@gmail.com</li><li>Food 6, UPM Serdang, Selangor</li></ul></div>
+        <div><h4>{t('contacts')}</h4><ul><li>+60 13-585 8669</li><li>lapprentirestaurant.upm@gmail.com</li><li>Food 6, UPM Serdang, Selangor</li></ul></div>
         <div><h4>{t('working_hours')}</h4><ul><li>Monday–Friday · 8am–5pm</li></ul></div>
         <div><h4>{t('socials')}</h4><ul><li>Instagram</li><li>Facebook</li><li>Website</li></ul></div>
       </div>
