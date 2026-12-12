@@ -4,7 +4,7 @@
  *   - normal hours: earliest / latest start time, and weekly closed days   (hall_hours table)
  *   - staff changes for a date: closed (e.g. emergency), booked, pending or available,
  *     with a reason, and optionally only part of the day blocked          (availability_overrides)
- *   - real bookings, then a sample pattern for the remaining days so the prototype calendar looks lived-in
+ *   - real bookings (any booking that isn't cancelled makes the day full); every other day is open
  * Staff set all of this in the admin dashboard -> Availability.
  */
 const db = require('./db');
@@ -30,15 +30,6 @@ async function loadHours() {
   };
 }
 
-/* sample pattern for days nobody has booked or set (prototype only) */
-function sample(iso) {
-  const [, m, d] = iso.split('-').map(Number);
-  const r = (d * 7 + (m - 1) * 3) % 9;
-  if (r === 0 || r === 4) return 'booked';
-  if (r === 2) return 'pending';
-  return 'available';
-}
-
 /* a day's status: closed | booked | pending | available */
 function dayStatus(iso, hours, bookedDates) {
   const o = hours.overrides[iso];
@@ -46,7 +37,7 @@ function dayStatus(iso, hours, bookedDates) {
   if (bookedDates.has(iso)) return 'booked';                         // a real booking
   if (o && o.status) return o.status === 'closed' ? 'available' : o.status;   // staff set it (beats the weekly closed day); part-day closures stay bookable outside the blocked hours
   if (hours.closedDays.includes(weekday(iso))) return 'closed';      // normal closed day
-  return sample(iso);
+  return 'available';
 }
 
 /* the start times allowed on a day, and the part of the day blocked (if any) */

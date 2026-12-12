@@ -109,8 +109,8 @@ HALL HOURS: ${hours.describeHours(await hours.loadHours())}
 PAYMENT: No online payment. Customers pay at the restaurant counter on the event day (hall bookings and event seats).
 POLICY: Before confirming, customers must tick that they agree to the reservation and cancellation policy.
 HOW TO BOOK: Reservation page → pick an event type → fill details → choose a package →
-select a 3-course meal → enter contact info → review, agree to the reservation and cancellation policy and confirm (payment is made at the restaurant on the event day). A "See Availability" calendar (synced
-with Google Calendar) shows open dates; an "AI Menu Recommendation" tool curates a menu by theme.
+select a 3-course meal → enter contact info → review, agree to the reservation and cancellation policy and confirm (payment is made at the restaurant on the event day). A "See Availability" calendar
+(live from the booking system) shows open, full and closed dates; an "AI Menu Recommendation" tool curates a menu by theme.
 
 EVENT TYPES:
 ${eventTypes}
