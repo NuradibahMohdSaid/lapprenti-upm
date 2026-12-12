@@ -15,7 +15,7 @@ function Modal({ open, onClose, wide, children }) {
   return (
     <div className={'overlay' + (open ? ' show' : '')} onClick={e => { if (e.target === e.currentTarget) onClose() }}>
       <div className={'modal' + (wide ? ' wide' : '')}>
-        <button className="x" onClick={onClose}>{lang === 'en' ? 'Close' : 'Tutup'}</button>
+        <button className="x" onClick={onClose} aria-label={lang === 'en' ? 'Close' : 'Tutup'} title={lang === 'en' ? 'Close' : 'Tutup'}><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg></button>
         {children}
       </div>
     </div>

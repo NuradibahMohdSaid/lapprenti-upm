@@ -65,7 +65,7 @@ export default function Chatbot() {
         <div className="chat-top">
           <div className="av"><img src="/images/lea.png" alt="Léa" /></div>
           <div><h4>Léa</h4><small><i></i><span>{t('ai_assistant')}</span></small></div>
-          <button style={{ marginLeft: 'auto', background: 'none', border: 'none', color: 'var(--brass-soft)', cursor: 'pointer', fontSize: '.8rem', letterSpacing: '.1em', textTransform: 'uppercase' }} onClick={toggle}>{en ? 'Close' : 'Tutup'}</button>
+          <button className="chat-x" onClick={toggle} aria-label={en ? 'Close' : 'Tutup'} title={en ? 'Close' : 'Tutup'}><svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg></button>
         </div>
         <div className="chat-body" ref={bodyRef}>
           {msgs.map((m, i) => <div key={i} className={'msg ' + m.who}>{m.text}</div>)}
@@ -81,7 +81,9 @@ export default function Chatbot() {
           <input placeholder="Ask anything…" value={input}
             onChange={e => setInput(e.target.value)}
             onKeyDown={e => { if (e.key === 'Enter') send() }} />
-          <button onClick={() => send()}>{en ? 'Send' : 'Hantar'}</button>
+          <button className="chat-send" onClick={() => send()} disabled={!input.trim()} aria-label={en ? 'Send' : 'Hantar'} title={en ? 'Send' : 'Hantar'}>
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path d="M3.4 20.4l17.45-7.48a1 1 0 000-1.84L3.4 3.6a.99.99 0 00-1.39.91L2 9.12c0 .5.37.93.87.99L17 12 2.87 13.88c-.5.07-.87.5-.87 1l.01 4.61c0 .71.73 1.2 1.39.91z" fill="currentColor" /></svg>
+          </button>
         </div>
       </div>
     </>
