@@ -13,7 +13,7 @@ export const defaultR = () => ({
 
 const STEP_KEYS = ['st_event', 'st_package', 'st_meal', 'st_customer', 'st_payment']
 
-export default function Formpage({ R, setR, data, user, toast, onScrollToWizard, openCalendar, openAi }) {
+export default function Formpage({ R, setR, data, user, toast, onScrollToWizard, openCalendar, openAi, openLogin }) {
   const { lang, t } = useLang()
   const en = lang === 'en'
 
@@ -74,10 +74,11 @@ export default function Formpage({ R, setR, data, user, toast, onScrollToWizard,
   }
   const mealName = course => mealList(course)[R.meal[course]]?.name || '—'
 
-  /* the customer fields fall back to the logged-in user */
+  /* the customer fields fall back to the logged-in user; a signed-in customer's email is always
+     their account's (checked by the sign-in code), so the reminder reaches the right inbox */
   const c = R.customer
   const customer = {
-    name: c.name ?? '', phone: c.phone ?? user?.phone ?? '', email: c.email ?? user?.email ?? '',
+    name: c.name ?? '', phone: c.phone ?? user?.phone ?? '', email: user?.email || (c.email ?? ''),
     ic: c.ic ?? '', company: c.company, jobId: c.jobId, billAddr: c.billAddr,
   }
 
@@ -87,22 +88,22 @@ export default function Formpage({ R, setR, data, user, toast, onScrollToWizard,
       if (problem) { toast(problem); set({ step: s }); return }
     }
     if (!R.agreed) { toast(t('agree_needed')); return }
+    if (!user) { toast(t('signin_to_book')); openLogin(); return }   // everything filled in stays; they come back here
     const payload = {
       eventType: isOther ? customEvent : R.eventType, eventName: R.eventName, date: R.date, time: R.time, duration: R.duration,
       guests: R.guests, special: R.special, packageId: R.pkgId,
       meal: { appetizer: mealName('appetizer'), main: mealName('main'), dessert: mealName('dessert'), drinks: mealName('drinks') },
       customer, payment: 'counter', agreePolicy: true,   // paid at the restaurant; the account is taken from the Supabase session
     }
-    let booking
     try {
       const res = await session.authFetch('/api/bookings', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
+      if (res.status === 401) { toast(en ? 'Your session ended. Please sign in again.' : 'Sesi tamat. Sila log masuk semula.'); openLogin(); return }
       const json = await res.json()
       if (!res.ok) { toast(json.error || (en ? 'Could not save the booking' : 'Tempahan tidak dapat disimpan')); return }
-      booking = json.booking
+      set({ booking: json.booking })
     } catch {
-      booking = { ref: 'LAP-LOCAL' }
+      toast(en ? 'Could not reach the server. Check your connection and try again.' : 'Tidak dapat hubungi pelayan. Semak sambungan dan cuba lagi.')
     }
-    set({ booking })
   }
 
   const navBtns = nextLabel => (
@@ -204,7 +205,12 @@ export default function Formpage({ R, setR, data, user, toast, onScrollToWizard,
       <div className="form-grid">
         <div className="field"><label>{t('f_name')}</label><input value={customer.name} placeholder="Your full name" onChange={e => setCustomer({ name: e.target.value })} /></div>
         <div className="field"><label>{t('f_phone')}</label><input type="tel" value={customer.phone} placeholder="+60…" onChange={e => setCustomer({ phone: e.target.value })} /></div>
-        <div className="field"><label>{t('f_email')}</label><input type="email" value={customer.email} placeholder="you@email.com" onChange={e => setCustomer({ email: e.target.value })} /></div>
+        <div className="field"><label>{t('f_email')}</label>
+          {user
+            ? <input type="email" value={customer.email} readOnly className="locked" title={t('email_from_account')} />
+            : <input type="email" value={customer.email} placeholder="you@email.com" onChange={e => setCustomer({ email: e.target.value })} />}
+          <small className="field-note">{user ? t('email_from_account') : t('email_signin_note')}</small>
+        </div>
         <div className="field"><label>{t('f_ic')}</label><input value={customer.ic} placeholder="000000-00-0000" onChange={e => setCustomer({ ic: e.target.value })} /></div>
         <div className="field full" style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
           <input type="checkbox" style={{ width: 'auto' }} checked={R.billing} onChange={e => set({ billing: e.target.checked })} />
@@ -238,13 +244,14 @@ export default function Formpage({ R, setR, data, user, toast, onScrollToWizard,
         <h4>{t('pay_at_restaurant')}</h4>
         <p>{t('pay_at_restaurant_d')}</p>
       </div>
+      {!user && <p className="signin-note">{t('signin_book_note')}</p>}
       <label className="policy-check">
         <input type="checkbox" checked={!!R.agreed} onChange={e => set({ agreed: e.target.checked })} />
         <span>{t('agree_policy')}</span>
       </label>
       <div className="wiz-nav">
         <button className="btn btn-ghost" onClick={wizBack}>‹ {t('back')}</button>
-        <button className="btn btn-solid" disabled={!R.agreed} onClick={confirmBooking}>{t('confirm_booking')}</button>
+        <button className="btn btn-solid" disabled={!R.agreed} onClick={confirmBooking}>{user ? t('confirm_booking') : t('signin_to_book_btn')}</button>
       </div>
     </>
   )

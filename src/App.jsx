@@ -115,6 +115,7 @@ export default function App() {
             R={R} setR={setR} data={data} user={user} toast={toast}
             onScrollToWizard={scrollToWizard}
             openCalendar={() => setModal('cal')} openAi={() => setModal('ai')}
+            openLogin={() => setModal('login')}
           />
         )}
         {page === 'contact' && <Contact toast={toast} />}

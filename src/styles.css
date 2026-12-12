@@ -512,3 +512,6 @@ footer{background:var(--maroon-900);color:var(--cream);padding:70px 0 30px}
 .ev-pay-note{font-size:.85rem;color:var(--ink);background:var(--cream-2);border:1px dashed var(--line);border-radius:9px;padding:10px 12px}
 .pay-note{max-width:420px;margin:14px auto 0;padding:10px 14px;border-radius:10px;background:#fbf3e4;border:1px solid var(--brass-soft);color:var(--maroon-800);font-size:.9rem}
 .btn:disabled{opacity:.45;cursor:not-allowed}
+.field-note{display:block;margin-top:6px;font-size:.76rem;color:var(--muted)}
+input.locked{background:#f1ece2;color:var(--muted);cursor:not-allowed}
+.signin-note{font-size:.88rem;color:var(--maroon-800);background:#fbf3e4;border:1px solid var(--brass-soft);border-radius:10px;padding:10px 14px;margin:0 0 14px}

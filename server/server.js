@@ -56,11 +56,6 @@ const requireUser = wrap(async (req, res, next) => {
   req.user = user;
   next();
 });
-/* signed-in user when there is one, otherwise carry on as a guest */
-const optionalUser = wrap(async (req, res, next) => {
-  req.user = auth.tokenOf(req) ? await auth.getUser(auth.tokenOf(req)) : null;
-  next();
-});
 /* staff only: a valid session whose email is in the admins table */
 const requireAdmin = wrap(async (req, res, next) => {
   const user = await auth.getUser(auth.tokenOf(req));
@@ -353,7 +348,7 @@ app.post('/api/chat', wrap(async (req, res) => {
 /* =========================================================
    BOOKINGS
 ========================================================= */
-app.post('/api/bookings', optionalUser, wrap(async (req, res) => {
+app.post('/api/bookings', requireUser, wrap(async (req, res) => {   // customers must sign in, so reminders go to a checked email
   const b = req.body || {};
   if (!b.eventType || !b.packageId) return res.status(400).json({ error: 'Event type and package are required.' });
   const pkg = await db.find('packages', b.packageId);
@@ -362,7 +357,7 @@ app.post('/api/bookings', optionalUser, wrap(async (req, res) => {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(b.date || '')) return res.status(400).json({ error: 'Please pick an event date.' });
   if (!/^\d{2}:\d{2}$/.test(b.time || '')) return res.status(400).json({ error: 'Please pick a start time.' });
   if (!(parseInt(b.guests) >= 10)) return res.status(400).json({ error: 'Please enter at least 10 guests.' });
-  const cust = b.customer || {};
+  const cust = { ...(b.customer || {}), email: req.user.email };   // the signed-in account's email, not a typed one
   if (!String(cust.name || '').trim() || !String(cust.phone || '').trim() || !/^\S+@\S+\.\S+$/.test(String(cust.email || '').trim()))
     return res.status(400).json({ error: 'Please fill in your name, phone number and a valid email.' });
   if (b.agreePolicy !== true) return res.status(400).json({ error: 'Please agree to the reservation and cancellation policy.' });
@@ -376,8 +371,8 @@ app.post('/api/bookings', optionalUser, wrap(async (req, res) => {
     eventType: b.eventType, eventName: b.eventName || '', date: b.date || '', time: b.time || '',
     duration: b.duration || '', guests: b.guests || 0, special: b.special || '',
     packageId: pkg.id, meal: b.meal || {},
-    customer: b.customer || {}, payment: 'counter',   // paid at the restaurant on the event day
-    account: req.user ? req.user.email : '',   // the signed-in customer (from their Supabase session)
+    customer: cust, payment: 'counter',   // paid at the restaurant on the event day
+    account: req.user.email,   // the signed-in customer (from their Supabase session)
   });
   booking.calendarEventId = await addToCalendar(booking, pkg);   // the team's Google Calendar (skipped when not set up)
   res.json({ ok: true, booking });
