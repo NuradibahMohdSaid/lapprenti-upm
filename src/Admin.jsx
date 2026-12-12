@@ -247,7 +247,7 @@ function Bookings({ api, toast, newSince, newCount }) {
           {rows.map(b => (
             <Fragment key={b.id}>
               <tr className={(isNew(b) ? 'is-new' : '') + (open === b.id ? ' is-open' : '') + (b.date && b.date < todayIso() ? ' is-past' : '')}>
-                <td><b>{b.ref}</b>{isNew(b) && <span className="pill new">New</span>}</td>
+                <td><b>{b.ref}</b>{isNew(b) && <span className="pill new">New</span>}{needsInvoice(b) && <span className="pill invoice" title="Billing invoice requested">Invoice</span>}</td>
                 <td>{b.kind === 'event' ? 'Event seats' : b.eventType}{b.eventName ? <><br /><small style={{ color: 'var(--muted)' }}>{b.eventName}</small></> : null}</td>
                 <td>{b.date || '—'} {b.time || ''}</td>
                 <td>{b.guests} pax</td>
@@ -293,9 +293,6 @@ function BookingDetails({ b }) {
         {row('Email', c.email && <a href={'mailto:' + c.email + '?subject=' + encodeURIComponent('Your booking ' + b.ref + " at L'apprenti")}>{c.email}</a>)}
         {row('Signed-in account', b.account && b.account !== c.email ? b.account : '')}
         {row('IC / Passport', c.ic)}
-        {row('Company / Dept', c.company)}
-        {row('Cost centre', c.job)}
-        {row('Billing address', c.bill)}
       </div>
       <div className="d-col">
         <h4>Booking</h4>
@@ -306,6 +303,62 @@ function BookingDetails({ b }) {
         {b.kind !== 'event' && row('Meal', [m.appetizer, m.main, m.dessert, m.drinks].filter(Boolean).join(' · '))}
         {row(b.kind === 'event' ? 'Dietary needs' : 'Special requests', b.special)}
         {row('Booked on', b.createdAt ? new Date(b.createdAt).toLocaleString('en-MY', { dateStyle: 'medium', timeStyle: 'short' }) : '')}
+      </div>
+      {needsInvoice(b) && <InvoiceDetails b={b} />}
+    </div>
+  )
+}
+
+/* the customer ticked "Need a billing invoice?" and filled in at least one of its fields */
+const needsInvoice = b => { const c = b.customer || {}; return !!(c.company || c.job || c.bill) }
+
+/* everything needed to prepare the customer's invoice, plus a button to copy it as text */
+function InvoiceDetails({ b }) {
+  const c = b.customer || {}
+  const pax = b.guests || 0
+  const unit = pax ? (b.total || 0) / pax : 0
+  const cap = s => String(s || '').replace(/^./, x => x.toUpperCase())
+  const item = b.kind === 'event'
+    ? `Event seats: ${b.eventName || 'Event'}`
+    : `${cap(b.packageId) || 'Catering'} package: ${cap(b.eventType)}${b.eventName ? ' (' + b.eventName + ')' : ''}`
+  const money = n => 'RM ' + Number(n || 0).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
+  const billTo = [
+    ['Bill to', c.company || c.name],
+    ['Attention', c.name],
+    ['IC / Passport', c.ic],
+    ['Job / Cost centre ID', c.job],
+    ['Billing address', c.bill],
+    ['Email', c.email],
+    ['Phone', c.phone],
+  ]
+  const charges = [
+    ['Booking reference', b.ref],
+    ['Event date', `${b.date || '—'}${b.time ? ' ' + b.time : ''}`],
+    ['Item', `${item} × ${pax} pax @ ${money(unit)}`],
+    ['Total', money(b.total)],
+    ['Payment', 'At the restaurant counter on the event day'],
+  ]
+  const [copied, setCopied] = useState(false)
+  const copy = async () => {
+    const text = 'INVOICE DETAILS\n' + [...billTo, ...charges].filter(([, v]) => v).map(([k, v]) => `${k}: ${v}`).join('\n')
+    try { await navigator.clipboard.writeText(text); setCopied(true); setTimeout(() => setCopied(false), 1800) } catch { /* clipboard blocked */ }
+  }
+  return (
+    <div className="d-col invoice-box">
+      <h4>Billing Invoice <span className="pill new">Requested</span>
+        <button className="btn btn-xs" onClick={copy}>{copied ? 'Copied ✓' : 'Copy details'}</button>
+      </h4>
+      <div className="invoice-grid">
+        {[['Bill to', billTo], ['Charges', charges]].map(([title, list]) => (
+          <div key={title}>
+            <h5>{title}</h5>
+            {list.map(([k, v]) => (
+              <div className={'d-row' + (k === 'Billing address' ? ' multiline' : '') + (k === 'Total' ? ' total' : '')} key={k}>
+                <span>{k}</span><b>{v || <em className="missing">not given</em>}</b>
+              </div>
+            ))}
+          </div>
+        ))}
       </div>
     </div>
   )

@@ -79,7 +79,9 @@ export default function Formpage({ R, setR, data, user, toast, onScrollToWizard,
   const c = R.customer
   const customer = {
     name: c.name ?? '', phone: c.phone ?? user?.phone ?? '', email: user?.email || (c.email ?? ''),
-    ic: c.ic ?? '', company: c.company, jobId: c.jobId, billAddr: c.billAddr,
+    ic: c.ic ?? '',
+    // invoice details only when "Need a billing invoice?" is ticked (names match the database: job, bill)
+    ...(R.billing ? { company: c.company ?? '', job: c.jobId ?? '', bill: c.billAddr ?? '' } : {}),
   }
 
   const confirmBooking = async () => {

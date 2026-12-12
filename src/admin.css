@@ -104,6 +104,17 @@ tr.detail-row:hover td{background:var(--cream-2)}
 .d-row span{color:var(--muted)}
 .d-row b{font-weight:400;word-break:break-word}
 .d-row a{color:var(--brass-deep);text-decoration:underline;text-underline-offset:2px}
+.invoice-box{grid-column:1/-1;border-top:1px solid var(--line);padding-top:14px;margin-top:4px}
+.invoice-box h4{display:flex;align-items:center;gap:10px}
+.invoice-box h4 .pill{margin-left:0;font-family:'Jost'}
+.invoice-box h4 .btn{margin-left:auto}
+.invoice-grid{display:grid;grid-template-columns:1fr 1fr;gap:6px 28px}
+.invoice-grid h5{font-family:'Jost';font-weight:500;font-size:.62rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:6px 0 2px}
+.d-row.multiline b{white-space:pre-line}
+.d-row.total b{font-weight:600;color:var(--maroon-800)}
+.d-row .missing{font-style:normal;color:#b8b0a0}
+.pill.invoice{background:#f6efd9;color:#9c7c38;margin-left:6px;vertical-align:middle}
+@media(max-width:760px){.invoice-grid{grid-template-columns:1fr}}
 
 /* availability */
 .avail-form .field.grow{flex:1 1 220px}

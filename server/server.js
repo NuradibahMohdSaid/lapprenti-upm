@@ -364,7 +364,13 @@ app.post('/api/bookings', requireUser, wrap(async (req, res) => {   // customers
   if (!/^\d{4}-\d{2}-\d{2}$/.test(b.date || '')) return res.status(400).json({ error: 'Please pick an event date.' });
   if (!/^\d{2}:\d{2}$/.test(b.time || '')) return res.status(400).json({ error: 'Please pick a start time.' });
   if (!(parseInt(b.guests) >= 10)) return res.status(400).json({ error: 'Please enter at least 10 guests.' });
-  const cust = { ...(b.customer || {}), email: req.user.email };   // the signed-in account's email, not a typed one
+  const raw = b.customer || {};
+  const cust = {
+    name: raw.name, phone: raw.phone, ic: raw.ic,
+    email: req.user.email,   // the signed-in account's email, not a typed one
+    // billing-invoice details (older versions of the form sent jobId / billAddr)
+    company: raw.company || '', job: raw.job || raw.jobId || '', bill: raw.bill || raw.billAddr || '',
+  };
   if (!String(cust.name || '').trim() || !String(cust.phone || '').trim() || !/^\S+@\S+\.\S+$/.test(String(cust.email || '').trim()))
     return res.status(400).json({ error: 'Please fill in your name, phone number and a valid email.' });
   if (b.agreePolicy !== true) return res.status(400).json({ error: 'Please agree to the reservation and cancellation policy.' });
