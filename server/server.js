@@ -555,6 +555,9 @@ app.get('/admin', (req, res) => res.sendFile(path.join(DIST, 'admin.html')));
 app.use((err, req, res, next) => {   // eslint-disable-line no-unused-vars
   if (err.type === 'entity.too.large') return res.status(413).json({ error: 'That upload is too large.' });
   console.error(`${req.method} ${req.originalUrl} failed:`, err.message);
+  // the code expects a table or column the database doesn't have yet (schema changed, db:setup not run)
+  if (err.code === 'P2021' || err.code === 'P2022')
+    return res.status(500).json({ error: 'The database needs updating for this version. Run "npm run db:setup", then try again.' });
   res.status(500).json({ error: 'Server error — please try again.' });
 });
 
