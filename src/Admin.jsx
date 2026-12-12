@@ -246,6 +246,16 @@ function Bookings({ api, toast, newSince, newCount }) {
     toast('Booking ' + status); reload()
   }
   const [open, setOpen] = useState(null)   // id of the booking whose details are shown
+  /* only bookings that are over (date passed) or cancelled can be deleted; the server checks this too */
+  const canDelete = b => b.status === 'cancelled' || (b.date && b.date < todayIso())
+  const remove = async b => {
+    if (!confirm(`Delete booking ${b.ref}${b.customer?.name ? ' (' + b.customer.name + ')' : ''}?\n\nThis removes it for good and it will no longer count in the dashboard totals.`)) return
+    const res = await api('/api/bookings/' + b.id, 'DELETE')
+    const j = await res.json().catch(() => ({}))
+    if (!res.ok) return toast(j.error || 'Could not delete')
+    if (open === b.id) setOpen(null)
+    toast('Booking ' + b.ref + ' deleted'); reload()
+  }
   const rows = Array.isArray(list) ? list.slice().reverse() : []
   return (
     <div className="panel">
@@ -256,7 +266,7 @@ function Bookings({ api, toast, newSince, newCount }) {
         <tbody>
           {rows.map(b => (
             <Fragment key={b.id}>
-              <tr className={(isNew(b) ? 'is-new' : '') + (open === b.id ? ' is-open' : '')}>
+              <tr className={(isNew(b) ? 'is-new' : '') + (open === b.id ? ' is-open' : '') + (b.date && b.date < todayIso() ? ' is-past' : '')}>
                 <td><b>{b.ref}</b>{isNew(b) && <span className="pill new">New</span>}</td>
                 <td>{b.kind === 'event' ? 'Event seats' : b.eventType}{b.eventName ? <><br /><small style={{ color: 'var(--muted)' }}>{b.eventName}</small></> : null}</td>
                 <td>{b.date || '—'} {b.time || ''}</td>
@@ -266,7 +276,8 @@ function Bookings({ api, toast, newSince, newCount }) {
                 <td><span className={'pill ' + b.status}>{b.status}</span></td>
                 <td className="actions">
                   {b.status !== 'confirmed' && <button className="btn btn-xs" onClick={() => setStatus(b.id, 'confirmed')}>Confirm</button>}
-                  {b.status !== 'cancelled' && <button className="btn btn-xs btn-danger" onClick={() => setStatus(b.id, 'cancelled')}>Cancel</button>}
+                  {b.status !== 'cancelled' && !canDelete(b) && <button className="btn btn-xs btn-danger" onClick={() => setStatus(b.id, 'cancelled')}>Cancel</button>}
+                  {canDelete(b) && <button className="btn btn-xs btn-danger btn-del" title="Remove this past or cancelled booking" onClick={() => remove(b)}>Delete</button>}
                 </td>
                 <td className="info-cell">
                   <button className={'info-btn' + (open === b.id ? ' on' : '')} title="Customer details" aria-label={'Details for ' + b.ref}

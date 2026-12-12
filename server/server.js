@@ -418,6 +418,18 @@ app.put('/api/bookings/:id', requireAdmin, wrap(async (req, res) => {
   res.json(updated);
 }));
 
+/* staff delete a booking once it is over (date passed) or cancelled — never an upcoming active one */
+app.delete('/api/bookings/:id', requireAdmin, wrap(async (req, res) => {
+  const b = await db.find('bookings', req.params.id);
+  if (!b) return res.status(404).json({ error: 'Not found.' });
+  const past = b.date && b.date < dates.todayMY();
+  if (!past && b.status !== 'cancelled')
+    return res.status(400).json({ error: 'Only past or cancelled bookings can be deleted. Cancel it first if it will not go ahead.' });
+  if (b.calendarEventId) await calendar.removeEvent(b.calendarEventId);   // tidy the staff calendar too
+  await db.remove('bookings', b.id);
+  res.json({ deleted: true });
+}));
+
 /* =========================================================
    ADMIN AVAILABILITY  — hall hours, closed days, closures for a date
 ========================================================= */
