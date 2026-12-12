@@ -43,6 +43,10 @@ const RULES = {
 };
 
 const FAQ = [
+  { id: 'f3', keywords: 'pay payment bayar qr bank transfer pindahan kaunter counter',
+    answer_en: 'There is no online payment. You pay at the restaurant counter on the event day, by QR payment or bank transfer.',
+    answer_bm: 'Tiada bayaran dalam talian. Anda bayar di kaunter restoran pada hari acara, melalui bayaran QR atau pindahan bank.',
+    replaces: 'We accept QR payment' },   // old answer said you choose online at the last booking step
   { id: 'f2', keywords: 'package pakej catering katering price harga cost executive buffet hi-tea',
     answer_en: 'Our Executive Package comes in four styles: Lunch Served 3-Course, Lunch Buffet, Hi-Tea Served and Hi-Tea Buffet. The price per pax of each is shown on the Reservation page.',
     answer_bm: 'Pakej Eksekutif kami ada empat jenis: Makan Tengah Hari 3 Hidangan, Bufet Makan Tengah Hari, Minum Petang (Hidang) dan Bufet Minum Petang. Harga seorang ada di halaman Tempahan.',

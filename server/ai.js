@@ -107,7 +107,7 @@ operating since 1989. It offers fine dining plus event & catering services in an
 CONTACT: +60 13-585 8669 · lapprentirestaurant.upm@gmail.com · Faculty of Food Science and Technology, UPM Serdang.
 HOURS: Monday–Friday 8am–5pm .
 HALL HOURS: ${hours.describeHours(await hours.loadHours())}
-PAYMENT: No online payment. Customers pay at the restaurant counter on the event day (hall bookings and event seats).
+PAYMENT: No online payment. Customers pay at the restaurant counter on the event day (hall bookings and event seats), by QR payment or bank transfer at the counter. There is no payment choice in the booking form.
 POLICY (customers read it and tick that they agree before confirming):
   - Bookings must be made at least ${RULES.noticeDays} days (2 weeks) before the event; dates sooner than that cannot be booked online, so the customer should contact the restaurant.
   - The final number of guests must be confirmed at least ${RULES.finalPaxDays} days before the event.

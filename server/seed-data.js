@@ -78,7 +78,6 @@ function seedData() {
     faq: [
       ...catalogue.FAQ.map(({ replaces: _replaces, ...f }) => f),   // "replaces" is only for updating an existing database
       { id: 'f1', keywords: 'available free book date availability kosong tersedia tarikh', answer_en: 'Tell me the date you have in mind and I will check it for you. You can also tap "See Availability" on the Reservation page to see which days are open, full or closed.', answer_bm: 'Beritahu saya tarikh yang anda mahu dan saya akan semak untuk anda. Anda juga boleh tekan "Lihat Ketersediaan" di halaman Tempahan untuk melihat hari yang kosong, penuh atau ditutup.' },
-      { id: 'f3', keywords: 'pay payment bayar qr bank journal jurnal kaunter counter', answer_en: 'There is no online payment. You pay at the restaurant counter on the event day.', answer_bm: 'Tiada bayaran dalam talian. Anda bayar di kaunter restoran pada hari acara.' },
     ],
 
     // --- bookings (created by customers, managed by admin) ---

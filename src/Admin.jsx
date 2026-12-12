@@ -416,7 +416,7 @@ function InvoiceDetails({ b, names = { pkg: {}, type: {} } }) {
     ...(b.service === 'delivery' ? [['Delivered to', b.venue]] : []),
     ['Item', `${item} × ${pax} pax @ ${money(unit)}`],
     ['Total', money(b.total)],
-    ['Payment', 'At the restaurant counter on the event day'],
+    ['Payment', 'At the restaurant counter on the event day (QR payment or bank transfer)'],
   ]
   const [copied, setCopied] = useState(false)
   const copy = async () => {
