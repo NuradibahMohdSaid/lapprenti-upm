@@ -165,7 +165,8 @@ model Inquiry {
   reply    String   @default("")
   lang     String   @default("en")
   source   String   @default("keyword") // ai | keyword
-  handled  Boolean  @default(false)
+  answered Boolean  @default(true) // false = Léa could not answer it from the knowledge base
+  handled  Boolean  @default(false) // staff have followed it up
   at       DateTime @default(now())
   seq      Int      @default(autoincrement())
 

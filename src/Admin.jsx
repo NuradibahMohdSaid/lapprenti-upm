@@ -1,5 +1,6 @@
 /* Admin.jsx — Lapprenti UPM marketing-team dashboard (login gate + 8 views) */
 import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
+import AdminDashboard from './AdminDashboard.jsx'
 import { staff } from './auth.js'
 
 const VIEWS = [
@@ -177,7 +178,7 @@ export default function Admin() {
           </div>
           {loggedIn && (
             <section className="view show">
-              {view === 'dashboard' && <Dashboard {...props} />}
+              {view === 'dashboard' && <AdminDashboard api={api} go={openView} />}
               {view === 'bookings' && <Bookings {...props} newSince={newSince.bookings} newCount={counts.bookings} />}
               {view === 'menu' && <MenuView {...props} />}
               {view === 'events' && <EventsView {...props} />}
@@ -209,28 +210,6 @@ function useLoad(api, path) {
 }
 
 /* ---------- dashboard ---------- */
-function Dashboard({ api }) {
-  const [s] = useLoad(api, '/api/admin/stats')
-  return (
-    <>
-      <div className="stats">
-        {s && (
-          <>
-            <div className="stat"><b>{s.totalBookings}</b><span>Total Bookings</span></div>
-            <div className="stat"><b>RM {s.revenue.toLocaleString()}</b><span>Revenue</span></div>
-            <div className="stat"><b>{s.inquiries}</b><span>Inquiries</span></div>
-            <div className="stat"><b>{s.menuItems}</b><span>Menu Items</span></div>
-          </>
-        )}
-      </div>
-      <div className="panel">
-        <h3>Welcome back</h3>
-        <p style={{ color: 'var(--muted)', fontSize: '.9rem' }}>Use the sidebar to manage bookings, update menus and prices, publish events, edit packages, and curate the chatbot's knowledge base. Every change is saved to the database and reflected on the customer site instantly.</p>
-      </div>
-    </>
-  )
-}
-
 /* ---------- bookings ---------- */
 function Bookings({ api, toast, newSince, newCount }) {
   const [list, reload] = useLoad(api, '/api/bookings')
@@ -795,26 +774,45 @@ function Messages({ api, toast, delItem, refreshCounts }) {
 }
 
 /* ---------- inquiries (chatbot log) ---------- */
-function Inquiries({ api }) {
+function Inquiries({ api, toast }) {
   const [items, reload] = useLoad(api, '/api/admin/inquiries')
-  const rows = Array.isArray(items) ? items.slice().reverse() : []
+  const [onlyMissed, setOnlyMissed] = useState(false)
+  const all = Array.isArray(items) ? items.slice().reverse() : []
+  const rows = onlyMissed ? all.filter(q => q.answered === false) : all
+  const setHandled = async (q, handled) => {
+    await api('/api/admin/inquiries/' + q.id, 'PUT', { handled })
+    toast(handled ? 'Marked as followed up' : 'Marked as not followed up'); reload()
+  }
   return (
     <div className="panel">
-      <h3>Customer Inquiries (Chatbot Log) <button className="btn btn-xs" onClick={reload}>Refresh</button></h3>
+      <h3>Customer Inquiries (Chatbot Log)
+        <span className="actions">
+          <button className={'btn btn-xs' + (onlyMissed ? ' btn-solid' : '')} onClick={() => setOnlyMissed(v => !v)}>{onlyMissed ? 'Show all' : 'Only unanswered'}</button>
+          <button className="btn btn-xs" onClick={reload}>Refresh</button>
+        </span>
+      </h3>
+      <div className="table-wrap">
       <table>
-        <thead><tr><th>When</th><th>Lang</th><th>Question</th><th>Bot Reply</th></tr></thead>
+        <thead><tr><th>When</th><th>Lang</th><th>Question</th><th>Bot Reply</th><th>Actions</th></tr></thead>
         <tbody>
           {rows.map(q => (
-            <tr key={q.id}>
-              <td>{new Date(q.at).toLocaleString()}</td><td>{q.lang.toUpperCase()}</td><td>{q.question}</td>
+            <tr key={q.id} className={q.answered === false && !q.handled ? 'is-new' : ''}>
+              <td style={{ whiteSpace: 'nowrap' }}>{new Date(q.at).toLocaleString()}</td><td>{q.lang.toUpperCase()}</td>
+              <td>{q.question}{q.answered === false && <><br /><span className={'pill ' + (q.handled ? 'confirmed' : 'cancelled')}>{q.handled ? 'Followed up' : 'Not answered'}</span></>}</td>
               <td style={{ color: 'var(--muted)' }}>{q.reply}</td>
+              <td className="actions">
+                {q.answered === false && (q.handled
+                  ? <button className="btn btn-xs" onClick={() => setHandled(q, false)}>Undo</button>
+                  : <button className="btn btn-xs" onClick={() => setHandled(q, true)}>Mark followed up</button>)}
+              </td>
             </tr>
           ))}
           {items && rows.length === 0 && (
-            <tr><td colSpan="4" style={{ textAlign: 'center', color: 'var(--muted)', padding: 30 }}>No chatbot inquiries yet. Try asking Léa on the customer site.</td></tr>
+            <tr><td colSpan="5" style={{ textAlign: 'center', color: 'var(--muted)', padding: 30 }}>{onlyMissed ? 'No unanswered questions.' : 'No chatbot inquiries yet. Try asking Léa on the customer site.'}</td></tr>
           )}
         </tbody>
       </table>
+      </div>
     </div>
   )
 }

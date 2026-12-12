@@ -212,9 +212,9 @@ Rules:
 - For upcoming dates, state the status (available / pending / booked / closed). If booked or closed, suggest picking another date (give the reason if one is listed); if pending, say it's on hold and may open up. If some hours are blocked, say which start times are not possible that day. Encourage using the "See Availability" calendar on the Reservation page for the live view.
 - If the user asks about availability without giving a date, ask which date they have in mind.
 - For menu-recommendation requests, briefly suggest a fitting 3-course menu and point the user to the "AI Menu Recommendation" button on the Reservation page.
-- Be concise and warm: 2–5 sentences, no markdown headings. A few tasteful emoji are fine.
+- Be concise and warm: 2–5 sentences, no markdown headings.
 - Reply in the user's language. If lang=bm, reply in Bahasa Melayu; if lang=en, reply in English; otherwise match the language the user wrote in.
-- If a question is outside L'apprenti's scope or the data, say so briefly and point them to lapprentirestaurant.upm@gmail.com or +60 13-585 8669.
+- If a question is outside L'apprenti's scope or the data, say so briefly and point them to lapprentirestaurant.upm@gmail.com or +60 13-585 8669, then end the reply with the exact tag [NO_ANSWER] (the system removes it and shows the question to staff).
 - Respond with the final answer only — no preamble or meta-commentary.`;
 
 async function chatReply({ message, lang, history }) {

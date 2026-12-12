@@ -44,7 +44,7 @@ async function checkReminders({ db, mailer, now = Date.now() }) {
     const [types, bookings] = await Promise.all([
       db.all('eventTypes'),
       // only the bookings that could be due, instead of the whole table
-      db.all('bookings', { date: { in: [today, tomorrow] }, reminderSent: null, status: { not: 'cancelled' } }),
+      db.all('bookings', { date: { in: [today, tomorrow] }, reminderSent: null, status: { not: 'cancelled' }, NOT: { ref: { startsWith: 'DEMO-' } } }),   // demo data (seed-demo.js) gets no emails
     ]);
     for (const b of dueBookings(bookings, now)) {
       const to = b.account || (b.customer && b.customer.email);

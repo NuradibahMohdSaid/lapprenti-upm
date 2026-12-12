@@ -16,7 +16,8 @@
     "postinstall": "prisma generate",
     "db:setup": "node server/setup-db.js",
     "db:reset": "node server/setup-db.js --reset",
-    "calendar:sync": "node server/calendar-sync.js"
+    "calendar:sync": "node server/calendar-sync.js",
+    "seed:demo": "node server/seed-demo.js"
   },
   "dependencies": {
     "@prisma/client": "^6.19.3",
@@ -26,7 +27,8 @@
     "express": "^4.22.3",
     "nodemailer": "^9.1.1",
     "react": "^19.2.8",
-    "react-dom": "^19.2.8"
+    "react-dom": "^19.2.8",
+    "recharts": "^3.11.3"
   },
   "devDependencies": {
     "@types/react": "^19.2.18",

@@ -27,6 +27,7 @@ const storage = require('./storage');
 const auth = require('./auth');
 const calendar = require('./calendar');
 const hours = require('./hours');
+const dashboard = require('./dashboard');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -322,10 +323,13 @@ async function keywordChat(message, L) {
       ? "Hi! I can help with availability, menus, event types, packages and bookings. What would you like to know?"
       : 'Hai! Saya boleh bantu dengan ketersediaan, menu, acara dan tempahan.';
   }
-  return L === 'en'
-    ? 'I pull answers from our menus, event calendar and FAQ. Could you rephrase, or reach our team at events@lapprenti-upm.my?'
-    : 'Saya ambil jawapan dari menu, kalendar dan FAQ. Cuba semula atau emel events@lapprenti-upm.my.';
+  return NO_ANSWER[L];
 }
+/* the reply when nothing matched: such questions are flagged for staff on the dashboard */
+const NO_ANSWER = {
+  en: "I couldn't find that in our menus, event calendar or FAQ. Could you rephrase, or reach our team at lapprentirestaurant.upm@gmail.com or +60 13-585 8669?",
+  bm: 'Saya tidak menemui jawapan dalam menu, kalendar atau FAQ kami. Cuba tanya semula, atau hubungi kami di lapprentirestaurant.upm@gmail.com atau +60 13-585 8669.',
+};
 
 app.post('/api/chat', wrap(async (req, res) => {
   const { message, lang, history } = req.body || {};
@@ -338,8 +342,12 @@ app.post('/api/chat', wrap(async (req, res) => {
   }
   if (!reply) reply = await keywordChat(message, L);
 
+  // Léa could not answer: the AI adds [NO_ANSWER], the keyword fallback uses its "couldn't find" reply
+  const answered = !/\[NO_ANSWER\]/.test(reply) && reply !== NO_ANSWER[L];
+  reply = reply.replace(/\s*\[NO_ANSWER\]\s*/g, ' ').trim();
+
   // log the inquiry for the admin dashboard
-  await db.insert('inquiries', { question: String(message || ''), reply, lang: L, source, handled: false });
+  await db.insert('inquiries', { question: String(message || ''), reply, lang: L, source, answered, handled: false });
   res.json({ reply, source });
 }));
 
@@ -483,6 +491,12 @@ app.delete('/api/admin/availability/:date', requireAdmin, wrap(async (req, res) 
   }));
 });
 app.get('/api/admin/inquiries', requireAdmin, wrap(async (req, res) => res.json(await db.all('inquiries'))));
+app.put('/api/admin/inquiries/:id', requireAdmin, wrap(async (req, res) => {
+  res.json(await db.update('inquiries', req.params.id, { handled: !!(req.body || {}).handled }));
+}));
+
+/* everything the Dashboard page shows, in one call: ?range=today|week|month (see dashboard.js) */
+app.get('/api/admin/dashboard', requireAdmin, wrap(async (req, res) => res.json(await dashboard.build(req.query.range))));
 
 /* =========================================================
    CONTACT US FORM  ->  messages table  ->  admin "Messages"

@@ -58,7 +58,7 @@ function timeProblem(iso, time, hours) {
 
 /* the dates real (not cancelled) bookings take */
 async function bookedDates(where = {}) {
-  const rows = await db.all('bookings', { status: { not: 'cancelled' }, date: { not: '' }, ...where });
+  const rows = await db.all('bookings', { status: { not: 'cancelled' }, date: { not: '' }, NOT: { ref: { startsWith: 'DEMO-' } }, ...where });   // demo data never blocks a real date
   return new Set(rows.map(b => b.date));
 }
 
