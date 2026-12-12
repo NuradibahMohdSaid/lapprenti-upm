@@ -18,12 +18,20 @@ const remove = process.argv.includes('--remove');
 const DAY = 24 * 60 * 60 * 1000;
 
 const NAMES = ['Aisyah Rahman', 'Daniel Lim', 'Nurul Huda', 'Arjun Nair', 'Siti Aminah', 'Hafiz Zulkifli', 'Mei Ling Tan', 'Farah Izzati', 'Kumar Selvam', 'Amirul Hakim'];
-const TITLES = { birthday: ['Sarah’s 25th Birthday', 'Aiman Bday', 'Surprise 30th'], wedding: ['Hafiz & Aina Reception', 'Engagement Lunch'], corporate: ['Faculty Year-End Dinner', 'Multimedia Reunion', 'Staff Appreciation Lunch'] };
+const TITLES = {
+  'meeting-full': ['Faculty Board Meeting', 'Annual Planning Retreat'],
+  'meeting-half': ['Department Monthly Meeting', 'Research Committee Meeting'],
+  'hi-tea': ['Graduate Welcome Hi-Tea', 'Staff Appreciation Hi-Tea'],
+  'fine-dining': ['Dean’s Dinner for Visiting Professors', 'Alumni Gala Lunch'],
+  'training': ['Food Safety Workshop', 'Postgraduate Research Seminar', 'Leadership Training'],
+};
+const FACULTIES = ['Faculty of Food Science and Technology', 'Faculty of Computer Science and IT', 'Faculty of Economics and Management', 'School of Business and Economics', 'Registrar Office, UPM'];
+const VENUES = ['Dewan Kuliah 3, Faculty of Computer Science and IT, UPM', 'Seminar Room 2, Faculty of Economics and Management, UPM', 'Bilik Senat, Chancellery Building, UPM'];
 const QUESTIONS = [
   ['What catering packages are available?', true], ['What catering packages are available?', true], ['what catering packages are available', true],
   ['Is the hall free on 20 January?', true], ['Is the hall free on 20 January?', true], ['Is the hall free on 20 January?', true],
   ['How do I pay?', true], ['How do I pay?', true], ['Show upcoming events', true], ['Show upcoming events', true],
-  ['Recommend a menu for a Hawaiian theme', true], ['Berapa harga pakej Gold?', true], ['Berapa harga pakej Gold?', true],
+  ['Recommend a menu for a Hawaiian theme', true], ['Berapa harga pakej hi-tea?', true], ['Berapa harga pakej hi-tea?', true],
   ['Can I bring my own cake?', false], ['Is there parking for 80 cars?', false], ['Do you provide a DJ?', false],
   ['Boleh bawa katering luar?', false], ['Can we extend until midnight?', false],
 ];
@@ -54,7 +62,7 @@ async function add() {
   const types = Object.keys(TITLES);
 
   const bookings = [];
-  const MIX = ['gold', 'silver', 'gold', 'platinum', 'silver', 'gold'];   // gold a little more popular
+  const MIX = ['exec-lunch-serve', 'exec-hitea-buffet', 'exec-lunch-serve', 'exec-lunch-buffet', 'exec-hitea-serve', 'exec-lunch-serve'];   // served lunch a little more popular
   for (let i = 0; i < 36; i++) {
     const daysAgo = (i * 37) % 45;                                   // spread over the last 45 days (so "vs last month" has data)
     const created = now - daysAgo * DAY - ((i * 5) % 9) * 3600 * 1000;
@@ -68,8 +76,14 @@ async function add() {
     bookings.push({
       ref: `DEMO-${String(i + 1).padStart(3, '0')}`, kind: 'hall', status,
       eventType: type, eventName: pick(TITLES[type], i), date: eventDate, time: pick(['10:00', '12:30', '14:00', '19:00', '19:30'], i),
-      duration: 3, guests, packageId: pkg.id, total: guests * (pkg.price || 80), payment: 'counter',
-      customer: { name, phone: `01${(i % 9) + 1}-${String(2000000 + i * 7919).slice(0, 3)} ${String(4000 + i * 37).slice(0, 4)}`, email: `${name.split(' ')[0].toLowerCase()}.demo@example.com` },
+      duration: type === 'meeting-full' ? '8' : '4', guests, packageId: pkg.id, total: guests * (pkg.price || 50), payment: 'counter',
+      // about one in five is catering delivered to a faculty; the rest are at the hall
+      ...(i % 5 === 2
+        ? { service: 'delivery', venue: pick(VENUES, i), serviceStyle: pick(['Buffet set-up', 'Drop-off only', 'Served by our staff'], i) }
+        : { seating: pick(['Classroom', 'Banquet (round tables)', 'Theatre', 'U-shape'], i), equipment: i % 2 ? ['Projector & screen', 'Microphone'] : [] }),
+      vip: i % 3 ? 0 : 4, vegetarian: (i * 3) % 7,
+      customer: { name, phone: `01${(i % 9) + 1}-${String(2000000 + i * 7919).slice(0, 3)} ${String(4000 + i * 37).slice(0, 4)}`, email: `${name.split(' ')[0].toLowerCase()}.demo@example.com`,
+        company: pick(FACULTIES, i), address: 'Universiti Putra Malaysia, 43400 UPM Serdang, Selangor' },
       createdAt: new Date(created),
     });
   }

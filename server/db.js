@@ -40,7 +40,7 @@ const KEY = { Theme: 'key', AvailabilityOverride: 'date', Holiday: 'date', OtpCo
 const INTERNAL = ['seq'];   // never written from, or sent to, the website
 
 /* booking.customer.{name,...}  <->  booking.customer{Name,...} columns */
-const CUSTOMER = { name: 'customerName', phone: 'customerPhone', email: 'customerEmail', ic: 'customerIc', company: 'customerCompany', job: 'customerJob', bill: 'customerBill' };
+const CUSTOMER = { name: 'customerName', phone: 'customerPhone', email: 'customerEmail', ic: 'customerIc', company: 'customerCompany', job: 'customerJob', bill: 'customerBill', address: 'customerAddress' };
 
 /* turn whatever the website sent into values that fit the column types; unknown keys are dropped */
 function toRow(col, rec, { partial = false } = {}) {

@@ -21,6 +21,8 @@ export function DateCalendar({ value, onChange, onInfo }) {
   const [cal, setCal] = useState(() => startOf(value))
   const [avail, setAvail] = useState({})
   const [notes, setNotes] = useState({})   // staff reasons, e.g. "Emergency closing"
+  const [notice, setNotice] = useState(14)  // days of notice a booking needs (staff rule: 2 weeks)
+  const soonIso = (() => { const d = new Date(); d.setDate(d.getDate() + notice); return isoOf(d.getFullYear(), d.getMonth(), d.getDate()) })()
 
   // a date picked elsewhere (e.g. the "See availability" pop-up) jumps the calendar there
   useEffect(() => { if (value) setCal(startOf(value)) }, [value]) // eslint-disable-line react-hooks/exhaustive-deps
@@ -33,6 +35,7 @@ export function DateCalendar({ value, onChange, onInfo }) {
         const ok = j && !j.error
         setAvail(ok ? j.days || {} : {})
         setNotes(ok ? j.notes || {} : {})
+        if (ok && j.noticeDays >= 0) setNotice(j.noticeDays)
         if (ok && onInfo) onInfo(j)   // hall hours + part-day closures, for the time slots
       })
       .catch(() => { if (alive) { setAvail({}); setNotes({}) } })
@@ -46,16 +49,18 @@ export function DateCalendar({ value, onChange, onInfo }) {
   const first = new Date(y, m, 1).getDay()
   const days = new Date(y, m + 1, 0).getDate()
   const dow = en ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] : ['Ahd', 'Isn', 'Sel', 'Rab', 'Kha', 'Jum', 'Sab']
-  const label = { booked: en ? 'Full' : 'Penuh', pending: en ? 'Pending' : 'Menunggu', closed: en ? 'Closed' : 'Tutup' }
+  const label = { booked: en ? 'Full' : 'Penuh', pending: en ? 'Pending' : 'Menunggu', closed: en ? 'Closed' : 'Tutup', soon: en ? 'Too soon' : 'Terlalu awal' }
 
   const cells = []
   for (let i = 0; i < first; i++) cells.push(<div className="dc-cell blank" key={'b' + i} />)
   for (let d = 1; d <= days; d++) {
     const iso = isoOf(y, m, d)
     const past = iso < todayIso
-    const status = past ? 'past' : (avail[iso] || 'available')
-    const canPick = !past && status !== 'booked' && status !== 'closed'
-    const tip = status === 'booked' ? (en ? 'Fully booked' : 'Penuh')
+    const soon = !past && iso < soonIso   // under 2 weeks away: can't be booked online
+    const status = past ? 'past' : soon ? 'soon' : (avail[iso] || 'available')
+    const canPick = !past && !soon && status !== 'booked' && status !== 'closed'
+    const tip = status === 'soon' ? t('soon_tip')
+      : status === 'booked' ? (en ? 'Fully booked' : 'Penuh')
       : status === 'closed' ? (en ? 'Closed' : 'Tutup') + (notes[iso] ? ': ' + notes[iso] : '')
       : notes[iso] || undefined
     const cls = ['dc-cell', status, iso === value && 'sel', iso === todayIso && 'today'].filter(Boolean).join(' ')
@@ -87,7 +92,9 @@ export function DateCalendar({ value, onChange, onInfo }) {
         <span><i className="lg-pending"></i>{t('lg_pending')}</span>
         <span><i className="lg-booked"></i>{t('lg_booked')}</span>
         <span><i className="lg-closed"></i>{t('lg_closed')}</span>
+        <span><i className="lg-soon"></i>{t('lg_soon')}</span>
       </div>
+      <p className="dc-soon-note">{t('soon_note')}</p>
       {value && notes[value] && <p className="dc-note">{fmtDate(value)}: {notes[value]}</p>}
     </div>
   )

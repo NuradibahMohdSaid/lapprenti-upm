@@ -277,3 +277,7 @@ tr.detail-row:hover td{background:var(--cream-2)}
   .ev-fields{grid-template-columns:1fr}
   .ev-fields .field.wide{grid-column:auto}
 }
+/* catering delivered to the customer's venue */
+.pill.delivery{background:#e6eef5;color:#3d5a78;margin-left:6px;vertical-align:middle}
+.d-row span.multiline{white-space:pre-line}
+.tag-delivery{color:#3d5a78;font-weight:600}

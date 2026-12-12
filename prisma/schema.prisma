@@ -54,6 +54,7 @@ model Package {
   price    Float     @default(0)
   featured Boolean   @default(false)
   includes String[]
+  pickMeal Boolean   @default(true) // true: the customer picks a 3-course meal; false: buffet / hi-tea, the chef sets the menu
   seq      Int       @default(autoincrement())
   bookings Booking[]
 
@@ -147,6 +148,15 @@ model Booking {
   customerCompany String    @default("")
   customerJob     String    @default("")
   customerBill    String    @default("")
+  customerAddress String    @default("")
+  invoice         Boolean   @default(false) // the customer ticked "Need a billing invoice?"
+  service         String    @default("hall") // hall = at L'apprenti's hall | delivery = catering delivered to the customer's venue
+  serviceStyle    String    @default("") // delivery: drop-off / buffet set-up / served by staff
+  budget          String    @default("") // delivery: the customer's budget, if given
+  seating         String    @default("") // seating arrangement, e.g. Classroom
+  equipment       String[]  @default([]) // projector, microphone, PA system ...
+  vip             Int       @default(0) // VIP guests among the total
+  vegetarian      Int       @default(0) // vegetarian meals among the total
   reminderSent    DateTime?
   calendarEventId String    @default("")   // Google Calendar event for this hall booking
   createdAt       DateTime  @default(now())

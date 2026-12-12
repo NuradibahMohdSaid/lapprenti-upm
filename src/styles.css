@@ -526,3 +526,32 @@ footer{background:var(--maroon-900);color:var(--cream);padding:70px 0 30px}
 .field-note{display:block;margin-top:6px;font-size:.76rem;color:var(--muted)}
 input.locked{background:#f1ece2;color:var(--muted);cursor:not-allowed}
 .signin-note{font-size:.88rem;color:var(--maroon-800);background:#fbf3e4;border:1px solid var(--brass-soft);border-radius:10px;padding:10px 14px;margin:0 0 14px}
+
+/* ---------- staff Q&A additions: where, equipment, chef's menu, policy, 2-week notice ---------- */
+.wiz-q.small{font-size:1.15rem;margin:14px 0 10px}
+.where-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-bottom:22px}
+.where-card{display:flex;flex-direction:column;gap:4px;text-align:left;padding:16px 18px;border:1px solid var(--line);border-radius:12px;background:var(--cream-2);cursor:pointer;font:inherit;color:inherit;transition:.2s}
+.where-card b{font-family:'Cormorant Garamond',serif;font-size:1.08rem;color:var(--maroon-800);font-weight:600}
+.where-card span{font-size:.8rem;color:var(--muted)}
+.where-card:hover{border-color:var(--brass)}
+.where-card.sel{border-color:var(--brass);background:#fff;box-shadow:0 0 0 2px var(--brass-soft)}
+.check-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.field .check-chip,.check-chip{display:flex;align-items:center;gap:8px;padding:9px 12px;border:1px solid var(--line);border-radius:10px;background:#fff;cursor:pointer;font-size:.85rem;text-transform:none;letter-spacing:0;color:var(--ink, inherit)}
+.check-chip input{width:auto;margin:0;accent-color:var(--maroon-800)}
+.check-chip:has(input:checked){border-color:var(--brass);background:#fbf6ea}
+.chef-menu{max-width:520px;margin:0 auto;text-align:center}
+.chef-menu h4{font-size:1.3rem;color:var(--maroon-800);margin:6px 0 10px}
+.chef-menu ul{list-style:none;padding:0;margin:0 0 14px;display:grid;gap:6px}
+.chef-menu li{padding:8px 12px;background:var(--cream-2);border-radius:8px;font-size:.9rem}
+.chef-menu p{font-size:.85rem;color:var(--muted);line-height:1.6}
+.policy-box{border:1px solid var(--line);border-left:3px solid var(--brass);border-radius:10px;background:#fff;padding:14px 18px;margin:18px 0 10px}
+.policy-box h4{font-size:1rem;color:var(--maroon-800);margin:0 0 8px}
+.policy-box ul{margin:0;padding-left:18px;display:grid;gap:5px;font-size:.85rem;line-height:1.5}
+.dc-cell.soon{background:repeating-linear-gradient(45deg,#f4f0e8,#f4f0e8 4px,#ece6da 4px,#ece6da 8px);color:#9a9384;cursor:not-allowed}
+.dc-legend .lg-soon,.cal-legend .lg-soon{background:repeating-linear-gradient(45deg,#f4f0e8,#f4f0e8 3px,#ddd5c5 3px,#ddd5c5 6px)}
+.cal-cell.soon{background:repeating-linear-gradient(45deg,#f4f0e8,#f4f0e8 4px,#ece6da 4px,#ece6da 8px);color:#9a9384;cursor:not-allowed}
+.dc-soon-note,.cal-note{font-size:.75rem;color:var(--muted);margin-top:8px}
+@media (max-width:640px){
+  .where-grid{grid-template-columns:1fr}
+  .check-grid{grid-template-columns:1fr 1fr}
+}

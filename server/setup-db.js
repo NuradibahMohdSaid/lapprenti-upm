@@ -36,6 +36,7 @@ if (!run('npx prisma generate')) { console.error('\n  prisma generate failed (se
 const db = require('./db');
 const auth = require('./auth');
 const { seedData, seedEvents } = require('./seed-data');
+const catalogue = require('./catalogue');
 
 /* ---------- 1) tables ---------- */
 async function tables() {
@@ -125,6 +126,8 @@ async function staffAccounts(data) {
   security();
   const { data, from } = startingData();
   await fill(data, from);
+  console.log('\n       Event types, packages and FAQs from the staff Q&A…');
+  await catalogue.update(db.prisma, msg => console.log('       ' + msg));
   await staffAccounts(data);
   console.log('\n  Done. Start the app with:  npm run server\n');
   await db.prisma.$disconnect();

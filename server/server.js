@@ -27,6 +27,7 @@ const storage = require('./storage');
 const auth = require('./auth');
 const calendar = require('./calendar');
 const hours = require('./hours');
+const { RULES } = require('./catalogue');   // booking rules from the staff Q&A (2 weeks' notice, minimum guests ...)
 const holidays = require('./holidays');
 const dashboard = require('./dashboard');
 
@@ -168,7 +169,7 @@ app.get('/api/availability', wrap(async (req, res) => {
     if (h.block) blocks[iso] = h.block;
   }
   // ?details=1 also sends the hall hours, reasons and part-day closures (the booking form uses them)
-  if (req.query.details) return res.json({ days: result, notes, blocks, openFrom: hrs.openFrom, openTo: hrs.openTo });
+  if (req.query.details) return res.json({ days: result, notes, blocks, openFrom: hrs.openFrom, openTo: hrs.openTo, noticeDays: RULES.noticeDays });
   res.json(result);
 }));
 
@@ -363,30 +364,47 @@ app.post('/api/bookings', requireUser, wrap(async (req, res) => {   // customers
   /* the website checks these too; the server checks again so a bad request can't save an empty booking */
   if (!/^\d{4}-\d{2}-\d{2}$/.test(b.date || '')) return res.status(400).json({ error: 'Please pick an event date.' });
   if (!/^\d{2}:\d{2}$/.test(b.time || '')) return res.status(400).json({ error: 'Please pick a start time.' });
-  if (!(parseInt(b.guests) >= 10)) return res.status(400).json({ error: 'Please enter at least 10 guests.' });
+  const delivery = b.service === 'delivery';   // catering delivered to the customer's venue (staff Q15)
+  const guests = parseInt(b.guests) || 0;
+  const minGuests = delivery ? RULES.minDeliveryGuests : RULES.minGuests;
+  if (guests < minGuests) return res.status(400).json({ error: delivery ? `Catering delivery is for at least ${minGuests} guests.` : `Please enter at least ${minGuests} guests.` });
+  if (delivery && !String(b.venue || '').trim()) return res.status(400).json({ error: 'Please tell us the venue to deliver to.' });
+  const vip = Math.max(0, parseInt(b.vip) || 0), vegetarian = Math.max(0, parseInt(b.vegetarian) || 0);
+  if (vip > guests || vegetarian > guests) return res.status(400).json({ error: 'VIP guests and vegetarian meals cannot be more than the total number of guests.' });
   const raw = b.customer || {};
   const cust = {
     name: raw.name, phone: raw.phone, ic: raw.ic,
     email: req.user.email,   // the signed-in account's email, not a typed one
     // billing-invoice details (older versions of the form sent jobId / billAddr)
-    company: raw.company || '', job: raw.job || raw.jobId || '', bill: raw.bill || raw.billAddr || '',
+    company: raw.company || '', address: raw.address || '',   // department / organisation and address (staff Q9)
+    job: raw.job || raw.jobId || '', bill: raw.bill || raw.billAddr || '',   // billing-invoice extras
   };
   if (!String(cust.name || '').trim() || !String(cust.phone || '').trim() || !/^\S+@\S+\.\S+$/.test(String(cust.email || '').trim()))
     return res.status(400).json({ error: 'Please fill in your name, phone number and a valid email.' });
+  if (!String(cust.company).trim() || !String(cust.address).trim())
+    return res.status(400).json({ error: 'Please fill in your department / organisation and address.' });
   if (b.agreePolicy !== true) return res.status(400).json({ error: 'Please agree to the reservation and cancellation policy.' });
   const [day] = await ai.checkDates(b.date);
   if (!day) return res.status(400).json({ error: 'That date is not valid.' });
   if (day.when === 'past') return res.status(400).json({ error: 'That date has already passed. Please pick an upcoming date.' });
+  if (day.days < RULES.noticeDays) return res.status(400).json({ error: `Bookings must be made at least ${RULES.noticeDays / 7} weeks (${RULES.noticeDays} days) before the event. For an earlier date, please contact us.` });
   if (day.status === 'booked') return res.status(400).json({ error: 'That date is already fully booked. Please pick another date.' });
   if (day.status === 'closed') return res.status(400).json({ error: `The restaurant is closed on that date${day.note ? ` (${day.note})` : ''}. Please pick another date.` });
   const timeProblem = hours.timeProblem(b.date, b.time, await hours.loadHours());
   if (timeProblem) return res.status(400).json({ error: timeProblem });
   const booking = await db.insert('bookings', {
     ref: 'LAP-' + Math.random().toString(36).slice(2, 7).toUpperCase(),
-    kind: 'hall', status: 'confirmed', total: pkg.price * (parseInt(b.guests) || 0),
+    kind: 'hall', status: 'confirmed', total: pkg.price * guests,
     eventType: b.eventType, eventName: b.eventName || '', date: b.date || '', time: b.time || '',
-    duration: b.duration || '', guests: b.guests || 0, special: b.special || '',
-    packageId: pkg.id, meal: b.meal || {},
+    duration: b.duration || '', guests, special: b.special || '',
+    packageId: pkg.id, meal: pkg.pickMeal === false ? {} : (b.meal || {}),   // buffet / hi-tea: the chef sets the menu
+    service: delivery ? 'delivery' : 'hall',
+    venue: delivery ? String(b.venue).trim() : '',
+    serviceStyle: delivery ? String(b.serviceStyle || '') : '',
+    budget: delivery ? String(b.budget || '') : '',
+    seating: delivery ? '' : String(b.seating || ''),
+    equipment: Array.isArray(b.equipment) ? b.equipment.map(String).slice(0, 10) : [],
+    vip, vegetarian, invoice: b.invoice === true,
     customer: cust, payment: 'counter',   // paid at the restaurant on the event day
     account: req.user.email,   // the signed-in customer (from their Supabase session)
   });

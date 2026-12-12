@@ -214,6 +214,13 @@ function useLoad(api, path) {
 /* ---------- bookings ---------- */
 function Bookings({ api, toast, newSince, newCount }) {
   const [list, reload] = useLoad(api, '/api/bookings')
+  const [pkgList] = useLoad(api, '/api/packages')
+  const [typeList] = useLoad(api, '/api/event-types')
+  /* show names, not ids (e.g. "Executive Lunch – Buffet" instead of exec-lunch-buffet) */
+  const names = {
+    pkg: Object.fromEntries((Array.isArray(pkgList) ? pkgList : []).map(p => [p.id, p.name])),
+    type: Object.fromEntries((Array.isArray(typeList) ? typeList : []).map(e => [e.id, e.name])),
+  }
   /* a booking that arrives while this page is open: load the table again so it appears at the top */
   const firstCount = useRef(true)
   useEffect(() => {
@@ -248,10 +255,10 @@ function Bookings({ api, toast, newSince, newCount }) {
             <Fragment key={b.id}>
               <tr className={(isNew(b) ? 'is-new' : '') + (open === b.id ? ' is-open' : '') + (b.date && b.date < todayIso() ? ' is-past' : '')}>
                 <td><b>{b.ref}</b>{isNew(b) && <span className="pill new">New</span>}{needsInvoice(b) && <span className="pill invoice" title="Billing invoice requested">Invoice</span>}</td>
-                <td>{b.kind === 'event' ? 'Event seats' : b.eventType}{b.eventName ? <><br /><small style={{ color: 'var(--muted)' }}>{b.eventName}</small></> : null}</td>
+                <td>{b.kind === 'event' ? 'Event seats' : names.type[b.eventType] || b.eventType}{b.service === 'delivery' && <span className="pill delivery" title={'Catering delivered to ' + (b.venue || 'the customer')}>Delivery</span>}{b.eventName ? <><br /><small style={{ color: 'var(--muted)' }}>{b.eventName}</small></> : null}</td>
                 <td>{b.date || '—'} {b.time || ''}</td>
                 <td>{b.guests} pax</td>
-                <td>{b.kind === 'event' ? 'Per pax' : b.packageId} · RM {(b.total || 0).toLocaleString()}</td>
+                <td>{b.kind === 'event' ? 'Per pax' : names.pkg[b.packageId] || b.packageId || '—'} · RM {(b.total || 0).toLocaleString()}</td>
                 <td>{b.payment}</td>
                 <td><span className={'pill ' + b.status}>{b.status}</span></td>
                 <td className="actions">
@@ -264,7 +271,7 @@ function Bookings({ api, toast, newSince, newCount }) {
                     aria-expanded={open === b.id} onClick={() => setOpen(open === b.id ? null : b.id)}>i</button>
                 </td>
               </tr>
-              {open === b.id && <tr className="detail-row"><td colSpan="9"><BookingDetails b={b} /></td></tr>}
+              {open === b.id && <tr className="detail-row"><td colSpan="9"><BookingDetails b={b} names={names} /></td></tr>}
             </Fragment>
           ))}
           {list && rows.length === 0 && (
@@ -278,7 +285,7 @@ function Bookings({ api, toast, newSince, newCount }) {
 }
 
 /* everything the team needs to contact the customer about a booking */
-function BookingDetails({ b }) {
+function BookingDetails({ b, names = { pkg: {}, type: {} } }) {
   const c = b.customer || {}
   const m = b.meal || {}
   const phone = String(c.phone || '').replace(/[^\d+]/g, '')
@@ -292,48 +299,60 @@ function BookingDetails({ b }) {
         {row('Phone', c.phone && <><a href={'tel:' + phone}>{c.phone}</a> · <a href={'https://wa.me/' + wa} target="_blank" rel="noopener noreferrer">WhatsApp</a></>)}
         {row('Email', c.email && <a href={'mailto:' + c.email + '?subject=' + encodeURIComponent('Your booking ' + b.ref + " at L'apprenti")}>{c.email}</a>)}
         {row('Signed-in account', b.account && b.account !== c.email ? b.account : '')}
+        {row('Department / Organisation', c.company)}
+        {row('Address', c.address && <span className="multiline">{c.address}</span>)}
         {row('IC / Passport', c.ic)}
       </div>
       <div className="d-col">
         <h4>Booking</h4>
         {row('Reference', b.ref)}
-        {row('Date & time', `${b.date || '—'} ${b.time || ''}${b.duration ? ` · ${b.duration} hours` : ''}`)}
-        {row('Guests', b.guests + ' pax')}
+        {b.kind !== 'event' && row('Where', b.service === 'delivery'
+          ? <span className="multiline"><b className="tag-delivery">Catering delivery</b>{'\n'}{b.venue}{b.serviceStyle ? '\n' + b.serviceStyle : ''}</span>
+          : "At the L'apprenti hall")}
+        {row('Event type', b.kind !== 'event' ? (names.type[b.eventType] || b.eventType) : '')}
+        {row('Date & time', `${b.date || '—'} ${b.time || ''}${b.duration ? ` · ${durationLabel(b.duration)}` : ''}`)}
+        {row('Guests', b.guests + ' pax' + (b.vip ? ` · VIP ${b.vip}` : '') + (b.vegetarian ? ` · vegetarian ${b.vegetarian}` : ''))}
+        {row('Seating', b.seating)}
+        {row('Equipment', (b.equipment || []).join(', '))}
+        {row('Package', b.kind !== 'event' ? (names.pkg[b.packageId] || b.packageId) : '')}
+        {row('Budget', b.budget)}
         {row('Total', 'RM ' + (b.total || 0).toLocaleString() + ' · pay at the restaurant')}
-        {b.kind !== 'event' && row('Meal', [m.appetizer, m.main, m.dessert, m.drinks].filter(Boolean).join(' · '))}
-        {row(b.kind === 'event' ? 'Dietary needs' : 'Special requests', b.special)}
+        {b.kind !== 'event' && row('Meal', [m.appetizer, m.main, m.dessert, m.drinks].filter(Boolean).join(' · ') || 'Set by the chef (buffet / hi-tea)')}
+        {row(b.kind === 'event' ? 'Dietary needs' : 'Food & other requests', b.special)}
         {row('Booked on', b.createdAt ? new Date(b.createdAt).toLocaleString('en-MY', { dateStyle: 'medium', timeStyle: 'short' }) : '')}
       </div>
-      {needsInvoice(b) && <InvoiceDetails b={b} />}
+      {needsInvoice(b) && <InvoiceDetails b={b} names={names} />}
     </div>
   )
 }
 
-/* the customer ticked "Need a billing invoice?" and filled in at least one of its fields */
-const needsInvoice = b => { const c = b.customer || {}; return !!(c.company || c.job || c.bill) }
+/* the customer ticked "Need a billing invoice?" (older bookings: filled in one of its fields) */
+const needsInvoice = b => { const c = b.customer || {}; return !!(b.invoice || c.job || c.bill || (c.company && !c.address)) }
+const durationLabel = d => ({ 4: 'half day (4 hours)', 8: 'full day (8 hours)' }[d] || `${d} hours`)
 
 /* everything needed to prepare the customer's invoice, plus a button to copy it as text */
-function InvoiceDetails({ b }) {
+function InvoiceDetails({ b, names = { pkg: {}, type: {} } }) {
   const c = b.customer || {}
   const pax = b.guests || 0
   const unit = pax ? (b.total || 0) / pax : 0
   const cap = s => String(s || '').replace(/^./, x => x.toUpperCase())
   const item = b.kind === 'event'
     ? `Event seats: ${b.eventName || 'Event'}`
-    : `${cap(b.packageId) || 'Catering'} package: ${cap(b.eventType)}${b.eventName ? ' (' + b.eventName + ')' : ''}`
+    : `${names.pkg[b.packageId] || cap(b.packageId) || 'Catering'}${b.service === 'delivery' ? ' (delivered)' : ''}: ${names.type[b.eventType] || cap(b.eventType)}${b.eventName ? ' (' + b.eventName + ')' : ''}`
   const money = n => 'RM ' + Number(n || 0).toLocaleString('en-MY', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
   const billTo = [
-    ['Bill to', c.company || c.name],
+    ['Bill to', c.company && c.company.toLowerCase() !== 'individual' ? c.company : c.name],
     ['Attention', c.name],
     ['IC / Passport', c.ic],
     ['Job / Cost centre ID', c.job],
-    ['Billing address', c.bill],
+    ['Billing address', c.bill || c.address],
     ['Email', c.email],
     ['Phone', c.phone],
   ]
   const charges = [
     ['Booking reference', b.ref],
     ['Event date', `${b.date || '—'}${b.time ? ' ' + b.time : ''}`],
+    ...(b.service === 'delivery' ? [['Delivered to', b.venue]] : []),
     ['Item', `${item} × ${pax} pax @ ${money(unit)}`],
     ['Total', money(b.total)],
     ['Payment', 'At the restaurant counter on the event day'],
@@ -756,9 +775,10 @@ function EventsView({ api, toast, delItem }) {
 function PackageRow({ item, api, toast }) {
   const [price, setPrice] = useState(item.price)
   const [inc, setInc] = useState(item.includes.join(', '))
+  const [pickMeal, setPickMeal] = useState(item.pickMeal !== false)
   const save = async () => {
     await api('/api/admin/packages/' + item.id, 'PUT', {
-      price: parseFloat(price), includes: inc.split(',').map(s => s.trim()).filter(Boolean),
+      price: parseFloat(price), includes: inc.split(',').map(s => s.trim()).filter(Boolean), pickMeal,
     })
     toast('Package updated')
   }
@@ -767,6 +787,10 @@ function PackageRow({ item, api, toast }) {
       <td><b>{item.name}</b></td>
       <td><input type="number" value={price} onChange={e => setPrice(e.target.value)} style={{ ...inp, width: 80 }} /></td>
       <td><input value={inc} onChange={e => setInc(e.target.value)} style={{ ...inp, width: '100%' }} /></td>
+      <td><select value={pickMeal ? 'pick' : 'chef'} onChange={e => setPickMeal(e.target.value === 'pick')} style={inp}>
+        <option value="pick">Customer picks 3 courses</option>
+        <option value="chef">Chef's menu (buffet / hi-tea)</option>
+      </select></td>
       <td><button className="btn btn-xs" onClick={save}>Save</button></td>
     </tr>
   )
@@ -777,7 +801,7 @@ function PackagesView({ api, toast }) {
     <div className="panel">
       <h3>Packages & Pricing</h3>
       <table>
-        <thead><tr><th>Package</th><th>Price / pax</th><th>Includes (comma-separated)</th><th>Actions</th></tr></thead>
+        <thead><tr><th>Package</th><th>Price / pax</th><th>Includes (comma-separated)</th><th>Meal</th><th>Actions</th></tr></thead>
         <tbody>
           {Array.isArray(items) && items.map(p => <PackageRow key={p.id} item={p} api={api} toast={toast} />)}
         </tbody>

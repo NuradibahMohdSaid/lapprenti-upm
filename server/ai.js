@@ -19,6 +19,7 @@
 const db = require('./db');
 const dates = require('./dates');
 const hours = require('./hours');
+const { RULES } = require('./catalogue');
 const { mealOptions } = require('./meals');
 
 const MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
@@ -86,7 +87,7 @@ async function knowledgeBase() {
   const byCat = c => menu.filter(m => m.category === c)
     .map(m => `  - ${m.name} (${money(m.price)}): ${m.desc}`).join('\n');
   const packages = packageList
-    .map(p => `  - ${p.name} ${money(p.price)}/pax — includes: ${p.includes.join(', ')}`).join('\n');
+    .map(p => `  - ${p.name} ${money(p.price)}/pax — includes: ${p.includes.join(', ')}${p.pickMeal === false ? ' (menu set by the chef; no 3-course choice)' : ' (the customer picks the 3-course meal)'}`).join('\n');
   const eventTypes = eventTypeList.map(e => `  - ${e.name}: ${e.desc}`).join('\n');
   // only events that have not happened yet (Malaysia date); past ones are left out completely
   const upcoming = upcomingEvents(eventList);
@@ -107,18 +108,26 @@ CONTACT: +60 13-585 8669 · lapprentirestaurant.upm@gmail.com · Faculty of Food
 HOURS: Monday–Friday 8am–5pm .
 HALL HOURS: ${hours.describeHours(await hours.loadHours())}
 PAYMENT: No online payment. Customers pay at the restaurant counter on the event day (hall bookings and event seats).
-POLICY: Before confirming, customers must tick that they agree to the reservation and cancellation policy.
-HOW TO BOOK: Reservation page → pick an event type → fill details → choose a package →
-select a 3-course meal → enter contact info → review, agree to the reservation and cancellation policy and confirm (payment is made at the restaurant on the event day). A "See Availability" calendar
+POLICY (customers read it and tick that they agree before confirming):
+  - Bookings must be made at least ${RULES.noticeDays} days (2 weeks) before the event; dates sooner than that cannot be booked online, so the customer should contact the restaurant.
+  - The final number of guests must be confirmed at least ${RULES.finalPaxDays} days before the event.
+  - Cancellations must be made at least ${RULES.cancelDays} days before the event; later cancellations may incur charges.
+WHERE: events at L'apprenti's own hall (at least ${RULES.minGuests} guests), or catering delivered to the customer's venue on UPM Serdang campus (at least ${RULES.minDeliveryGuests} guests; service style: drop-off only, buffet set-up, or served by our staff).
+EVENT DETAILS ASKED: event name, type, date, start time, duration (2 or 3 hours, half day or full day), number of guests incl. VIP guests and vegetarian meals,
+seating arrangement (theatre, classroom, banquet, U-shape, boardroom, cocktail), equipment needed (projector & screen, microphone, PA system, rostrum,
+whiteboard / flipchart, Wi-Fi), food & beverage notes, package. Customer details: full name, phone, email, department / organisation, address; billing-invoice details if needed.
+SEASONAL MENUS: L'apprenti offers seasonal and themed menus from time to time (e.g. Ramadan buffet, Merdeka, Hari Raya open house, Mother's Day, Teacher's Day); they appear in UPCOMING EVENTS when available.
+HOW TO BOOK: Reservation page → pick an event type → choose at our hall or catering delivered → fill details → choose a package →
+select a 3-course meal (served-lunch package only) → enter contact info → review, read and agree to the policy and confirm (payment is made at the restaurant on the event day). A "See Availability" calendar
 (live from the booking system) shows open, full and closed dates; an "AI Menu Recommendation" tool curates a menu by theme.
 
 EVENT TYPES:
 ${eventTypes}
 
-CATERING PACKAGES (per pax, each includes a 3-course meal):
+EXECUTIVE PACKAGE (price per pax):
 ${packages}
 
-3-COURSE MEAL OPTIONS (for hall bookings the guest picks one of each from the à la carte menu below):
+3-COURSE MEAL OPTIONS (for the served 3-course package the guest picks one of each):
   - Appetizers: ${course('appetizer')}
   - Mains: ${course('main')}
   - Desserts: ${course('dessert')}
@@ -160,7 +169,7 @@ function availabilitySnapshot(a, today, days = 45) {
   const lines = [];
   for (let i = 0; i < days; i++) {
     const iso = dates.addDays(today, i);
-    lines.push(`${iso} (${dates.pretty(iso)}): ${dayLine(iso, a)}`);
+    lines.push(`${iso} (${dates.pretty(iso)}): ${dayLine(iso, a)}${i < RULES.noticeDays ? ' [under 2 weeks away: not bookable online]' : ''}`);
   }
   return lines.join('\n');
 }
@@ -192,7 +201,8 @@ function describeChecked(list) {
   return list.map(c => {
     const label = `"${c.text}" = ${c.iso} (${dates.pretty(c.iso)})${c.guessedYear ? ' [no year written, so the next one]' : ''}`;
     if (c.when === 'past') return `${label}: IN THE PAST (${-c.days} day${c.days === -1 ? '' : 's'} ago). Cannot be booked or checked.`;
-    if (c.when === 'today') return `${label}: TODAY. Hall status: ${c.line}.`;
+    if (c.when === 'today') return `${label}: TODAY. Cannot be booked online (bookings need 2 weeks' notice). Hall status: ${c.line}.`;
+    if (c.days < RULES.noticeDays) return `${label}: ${c.days} day${c.days === 1 ? '' : 's'} from today, LESS THAN ${RULES.noticeDays} DAYS AWAY: it cannot be booked online (bookings need 2 weeks' notice); suggest contacting the restaurant. Hall status: ${c.line}.`;
     return `${label}: ${c.days} day${c.days === 1 ? '' : 's'} from today. Hall status: ${c.line}.`;
   }).join('\n');
 }

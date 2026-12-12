@@ -3,7 +3,7 @@
  * Edit here to change what a fresh Supabase database starts with; after that, the
  * admin dashboard edits the live data.
  */
-
+const catalogue = require('./catalogue');   // event types, packages and FAQs from the staff Q&A
 
 function seedData() {
   return {
@@ -32,18 +32,10 @@ function seedData() {
     ],
 
     // --- reservation event types (Event Info step) ---
-    eventTypes: [
-      { id: 'birthday', icon: '', name: 'Birthday Celebration', desc: 'Celebrate your special day with your loved ones.' },
-      { id: 'engagement', icon: '', name: 'Engagement Ceremony', desc: 'Celebrate your engagement in a beautiful setting.' },
-      { id: 'corporate', icon: '', name: 'Corporate Event', desc: 'Host your company event with full presentation.' }
-    ],
+    eventTypes: catalogue.EVENT_TYPES,
 
     // --- packages (Package step) ---
-    packages: [
-      { id: 'silver', name: 'Silver', price: 70, featured: false, includes: ['3-course meal', 'Soft drinks', 'Standard decoration'] },
-      { id: 'gold', name: 'Gold', price: 90, featured: true, includes: ['3-course meal', 'Soft drinks', 'Premium decoration', 'Basic AV system'] },
-      { id: 'platinum', name: 'Platinum', price: 120, featured: false, includes: ['3-course meal', 'Free-flow drinks', 'Premium decoration', 'Full AV system', 'Overnight set-up'] }
-    ],
+    packages: catalogue.PACKAGES,
 
     // --- 3-course meal options (Meal step) ---
     meals: {
@@ -84,10 +76,9 @@ function seedData() {
 
     // --- FAQ / chatbot knowledge base (admin-editable) ---
     faq: [
+      ...catalogue.FAQ.map(({ replaces: _replaces, ...f }) => f),   // "replaces" is only for updating an existing database
       { id: 'f1', keywords: 'available free book date availability kosong tersedia tarikh', answer_en: 'Tell me the date you have in mind and I will check it for you. You can also tap "See Availability" on the Reservation page to see which days are open, full or closed.', answer_bm: 'Beritahu saya tarikh yang anda mahu dan saya akan semak untuk anda. Anda juga boleh tekan "Lihat Ketersediaan" di halaman Tempahan untuk melihat hari yang kosong, penuh atau ditutup.' },
-      { id: 'f2', keywords: 'package pakej catering katering price harga cost', answer_en: 'Our catering packages: Silver RM70/pax, Gold RM90/pax, Platinum RM120/pax. Each includes a 3-course meal; higher tiers add premium decor, AV and free-flow drinks.', answer_bm: 'Pakej katering: Silver RM70/pax, Gold RM90/pax, Platinum RM120/pax.' },
       { id: 'f3', keywords: 'pay payment bayar qr bank journal jurnal kaunter counter', answer_en: 'There is no online payment. You pay at the restaurant counter on the event day.', answer_bm: 'Tiada bayaran dalam talian. Anda bayar di kaunter restoran pada hari acara.' },
-      { id: 'f4', keywords: 'reserve book tempah how do i book', answer_en: 'To book: go to Reservation, pick an event type, fill in the details, choose a package, select your 3-course meal, enter your info, then pay.', answer_bm: 'Untuk tempah: ke Tempahan, pilih jenis acara, isi maklumat, pilih pakej, pilih hidangan, kemudian bayar.' }
     ],
 
     // --- bookings (created by customers, managed by admin) ---

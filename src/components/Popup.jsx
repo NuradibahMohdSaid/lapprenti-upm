@@ -187,6 +187,7 @@ export function CalendarModal({ open, onClose, onPick }) {
   const days = new Date(y, m + 1, 0).getDate()
   const dow = en ? ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'] : ['Ah', 'Is', 'Se', 'Ra', 'Kh', 'Ju', 'Sa']
   const today = new Date(); today.setHours(0, 0, 0, 0)
+  const soon = new Date(today); soon.setDate(soon.getDate() + 14)   // bookings need 2 weeks' notice (staff rule)
 
   const cells = []
   for (let i = 0; i < first; i++) cells.push(<div className="cal-cell empty" key={'e' + i}></div>)
@@ -195,6 +196,7 @@ export function CalendarModal({ open, onClose, onPick }) {
     const status = avail[iso]
     let cls = 'avail', clickable = true
     if (new Date(y, m, d) < today) { cls = 'empty'; clickable = false }
+    else if (new Date(y, m, d) < soon) { cls = 'soon'; clickable = false }
     else if (status === 'booked') { cls = 'booked'; clickable = false }
     else if (status === 'closed') { cls = 'closed'; clickable = false }
     else if (status === 'pending') cls = 'pending'
@@ -221,7 +223,9 @@ export function CalendarModal({ open, onClose, onPick }) {
         <span><i style={{ background: '#f3e3e0' }}></i><span>{t('lg_booked')}</span></span>
         <span><i style={{ background: '#f6efd9' }}></i><span>{t('lg_pending')}</span></span>
         <span><i style={{ background: '#e9e4da' }}></i><span>{t('lg_closed')}</span></span>
+        <span><i className="lg-soon"></i><span>{t('lg_soon')}</span></span>
       </div>
+      <p className="cal-note">{t('soon_note')}</p>
     </Modal>
   )
 }
