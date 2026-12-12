@@ -197,3 +197,5 @@ Checks that ran during development. These are not formal test cases, but can be 
 | TC-REQ-19 | db:setup | Updates the catalogue without losing staff edits | Database with old packages; staff changed a new package's price | Run npm run db:setup twice | Old types and packages removed, new ones added; changed price kept | | Not run | Auto | |
 
 > Note: since these changes, a valid booking (TC-API-08 to 10) also needs a date at least 14 days ahead and the department and address filled in.
+| TC-REQ-20 | Admin dashboard | Reminder for chef's-menu bookings | Upcoming buffet / hi-tea booking, menu not confirmed | Open the Dashboard | Listed under "Menu to confirm with customer" with its confirm-by date (3 days before); red "Overdue" once that date is reached | | Not run | Manual | |
+| TC-REQ-21 | Admin bookings | Staff record the agreed menu | Same booking | Bookings → (i) → type the menu → Mark menu confirmed | Box turns green "Confirmed"; "Menu to confirm" tag and dashboard reminder disappear; notes kept | | Not run | Manual | |

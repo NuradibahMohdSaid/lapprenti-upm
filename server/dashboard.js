@@ -48,6 +48,10 @@ const sum = (list, f) => list.reduce((n, x) => n + (Number(f(x)) || 0), 0);
 const stat = (cur, prev) => ({ value: cur, prev, change: prev ? Math.round(((cur - prev) / prev) * 100) : (cur ? null : 0) });
 const norm = q => String(q || '').toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').replace(/\s+/g, ' ').trim();
 
+/* a hall booking with no 3-course choice = a chef's-menu package (buffet / hi-tea) */
+const needsMenu = b => b.kind === 'hall' && !(b.meal && b.meal.main) && !b.menuConfirmed;
+const FINAL_PAX_DAYS = require('./catalogue').RULES.finalPaxDays;
+
 async function build(rangeIn) {
   const range = RANGES.includes(rangeIn) ? rangeIn : 'week';
   const now = new Date();
@@ -59,11 +63,12 @@ async function build(rangeIn) {
 
   const soonTo = dates.addDays(today, 3);   // tomorrow … 3 days ahead (today has its own list)
   const soonWhere = { date: { gt: today, lte: soonTo }, status: { not: 'cancelled' } };
-  const [recent, todays, soon, packages, msgs, unreadCount, inqs, unanswered, unansweredCount, soonCount] = await Promise.all([
+  const [recent, todays, soon, packages, eventTypes, msgs, unreadCount, inqs, unanswered, unansweredCount, soonCount] = await Promise.all([
     db.all('bookings', { createdAt: { gte: earliest } }),
     db.all('bookings', { date: today, status: { not: 'cancelled' } }),
     db.prisma.booking.findMany({ where: soonWhere, orderBy: [{ date: 'asc' }, { time: 'asc' }], take: 5 }),
     db.all('packages'),
+    db.all('eventTypes').catch(() => []),
     db.prisma.message.findMany({ where: { replied: false }, orderBy: { at: 'desc' }, take: 5 }),
     db.count('messages', { replied: false }),
     db.prisma.inquiry.findMany({ where: { at: { gte: since } }, orderBy: { at: 'desc' } }),
@@ -71,6 +76,11 @@ async function build(rangeIn) {
     db.count('inquiries', { answered: false, handled: false }),
     db.count('bookings', soonWhere),
   ]);
+  /* chef's-menu bookings (buffet / hi-tea: no 3-course choice saved) whose menu staff still have to agree with the customer */
+  const menuTodo = (await db.prisma.booking.findMany({
+    where: { kind: 'hall', status: { not: 'cancelled' }, menuConfirmed: false, date: { gte: today } },
+    orderBy: [{ date: 'asc' }, { time: 'asc' }],
+  })).filter(needsMenu);
   const msgCounts = await Promise.all([cur, prev].map(([a, b]) => db.count('messages', { at: { gte: a, lt: b } })));
 
   /* ---- stat cards ---- */
@@ -86,13 +96,15 @@ async function build(rangeIn) {
     messages: stat(msgCounts[0], msgCounts[1]),
   };
 
+  const typeName = Object.fromEntries(eventTypes.map(e => [e.id, e.name]));   // "Full Day Meeting", not meeting-full
+
   /* ---- today's reservations ---- */
   const todayList = todays
     .sort((a, b) => (a.time || '').localeCompare(b.time || ''))
     .map(b => ({
       id: b.id, ref: b.ref, time: b.time, kind: b.kind, status: b.status, guests: b.guests,
-      title: b.kind === 'event' ? (b.eventName || 'Event seats') : (b.eventName || b.eventType || 'Hall booking'),
-      type: b.kind === 'event' ? 'Event seats' : b.eventType, name: b.customer?.name || '', phone: b.customer?.phone || '',
+      title: b.kind === 'event' ? (b.eventName || 'Event seats') : (b.eventName || typeName[b.eventType] || b.eventType || 'Hall booking'),
+      type: b.kind === 'event' ? 'Event seats' : typeName[b.eventType] || b.eventType, name: b.customer?.name || '', phone: b.customer?.phone || '',
     }));
 
   /* ---- charts ---- */
@@ -130,7 +142,12 @@ async function build(rangeIn) {
     stats,
     todayList,
     attention: {
-      upcoming: { count: soonCount, items: soon.map(b => ({ id: b.id, ref: b.ref, date: b.date, time: b.time, name: b.customerName, phone: b.customerPhone, guests: b.guests, title: b.eventName || b.eventType })) },
+      menu: { count: menuTodo.length, items: menuTodo.slice(0, 5).map(b => ({
+        id: b.id, ref: b.ref, date: b.date, time: b.time, name: b.customerName, phone: b.customerPhone, guests: b.guests,
+        title: b.eventName || typeName[b.eventType] || b.eventType, pkg: pkgName[b.packageId] || b.packageId || '',
+        confirmBy: dates.addDays(b.date, -FINAL_PAX_DAYS),   // the same day the final guest count is due
+      })) },
+      upcoming: { count: soonCount, items: soon.map(b => ({ id: b.id, ref: b.ref, date: b.date, time: b.time, name: b.customerName, phone: b.customerPhone, guests: b.guests, title: b.eventName || typeName[b.eventType] || b.eventType })) },
       messages: { count: unreadCount, items: msgs.map(m => ({ id: m.id, name: m.name, text: m.message.slice(0, 90), at: m.at })) },
       inquiries: { count: unansweredCount, items: unanswered.map(q => ({ id: q.id, question: q.question.slice(0, 120), at: q.at })) },
     },
@@ -145,4 +162,4 @@ async function build(rangeIn) {
   };
 }
 
-module.exports = { build, periods };
+module.exports = { build, periods, needsMenu };

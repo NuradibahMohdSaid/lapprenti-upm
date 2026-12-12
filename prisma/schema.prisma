@@ -157,6 +157,8 @@ model Booking {
   equipment       String[]  @default([]) // projector, microphone, PA system ...
   vip             Int       @default(0) // VIP guests among the total
   vegetarian      Int       @default(0) // vegetarian meals among the total
+  menuConfirmed   Boolean   @default(false) // chef's-menu packages: staff have agreed the menu with the customer
+  menuNote        String    @default("") // the menu agreed with the customer (staff notes)
   reminderSent    DateTime?
   calendarEventId String    @default("")   // Google Calendar event for this hall booking
   createdAt       DateTime  @default(now())

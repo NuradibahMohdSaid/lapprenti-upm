@@ -281,3 +281,16 @@ tr.detail-row:hover td{background:var(--cream-2)}
 .pill.delivery{background:#e6eef5;color:#3d5a78;margin-left:6px;vertical-align:middle}
 .d-row span.multiline{white-space:pre-line}
 .tag-delivery{color:#3d5a78;font-weight:600}
+/* chef's-menu packages: reminder to agree the menu with the customer */
+.pill.menu-todo{background:#fdecd8;color:#a65a12;margin-left:6px;vertical-align:middle}
+.menu-confirm{grid-column:1/-1;border:1px solid #f0d3ae;border-left:3px solid #d98a2b;background:#fffaf2;border-radius:8px;padding:12px 14px}
+.menu-confirm.overdue{border-color:#e9b8b0;border-left-color:#c0392b;background:#fdf3f1}
+.menu-confirm.done{border-color:var(--line);border-left-color:#2e8b57;background:#f6fbf7}
+.mc-head{display:flex;align-items:center;gap:8px;margin-bottom:6px}
+.mc-head h5{margin:0;font-size:.95rem;color:var(--maroon-800)}
+.mc-head .pill{margin-left:0}
+.mc-reminder{font-size:.8rem;line-height:1.5;margin:0 0 10px;color:var(--ink, #3a2a2a)}
+.mc-label{display:block;font-size:.66rem;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:4px}
+.menu-confirm textarea{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:6px;padding:8px 10px;font:inherit;font-size:.82rem;background:#fff;resize:vertical}
+.mc-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
+.att-list li.overdue small{color:#c0392b}

@@ -111,7 +111,7 @@ function eventFor(b, { typeName = '', packageName = '' } = {}) {
       `  Main: ${m.main || '-'}`,
       `  Dessert: ${m.dessert || '-'}`,
       `  Drink: ${m.drinks || '-'}`,
-    ] : ['Meal: set by the chef (buffet / hi-tea package)']),
+    ] : ['Meal: set by the chef (buffet / hi-tea package); marketing team to confirm the menu with the customer']),
     '',
     'Customer',
     `  Name: ${c.name || '-'}`,

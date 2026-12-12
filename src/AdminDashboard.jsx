@@ -96,6 +96,14 @@ export default function AdminDashboard({ api, go }) {
 
           <div className="panel attention">
             <h3>Needs Attention</h3>
+            <AttentionGroup title="Menu to confirm with customer" count={data.attention.menu?.count || 0} onOpen={() => go('bookings')} empty="Every chef's-menu booking has its menu agreed.">
+              {(data.attention.menu?.items || []).slice(0, 3).map(b => (
+                <li key={b.id} className={b.confirmBy <= data.today ? 'overdue' : ''} title={b.pkg}><b>{b.title || b.ref}</b> · {b.guests} pax
+                  <small>{b.confirmBy <= data.today ? 'Overdue: ' : 'Confirm by '}{shortDate(b.confirmBy)} · event {shortDate(b.date)}{b.name ? ' · ' + b.name : ''}
+                    {b.phone && <> · <a href={'tel:' + b.phone.replace(/[^\d+]/g, '')}>{b.phone}</a></>}</small>
+                </li>
+              ))}
+            </AttentionGroup>
             <AttentionGroup title="Coming up (next 3 days)" count={data.attention.upcoming.count} onOpen={() => go('bookings')} empty="No bookings in the next 3 days." calm>
               {data.attention.upcoming.items.slice(0, 3).map(b => (
                 <li key={b.id}><b>{b.title || b.ref}</b> · {b.guests} pax

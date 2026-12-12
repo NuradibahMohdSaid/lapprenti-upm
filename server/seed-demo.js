@@ -82,6 +82,10 @@ async function add() {
         ? { service: 'delivery', venue: pick(VENUES, i), serviceStyle: pick(['Buffet set-up', 'Drop-off only', 'Served by our staff'], i) }
         : { seating: pick(['Classroom', 'Banquet (round tables)', 'Theatre', 'U-shape'], i), equipment: i % 2 ? ['Projector & screen', 'Microphone'] : [] }),
       vip: i % 3 ? 0 : 4, vegetarian: (i * 3) % 7,
+      // served 3-course package: a chosen meal; buffet / hi-tea: the menu is agreed later (some already confirmed)
+      ...(pkg.pickMeal === false
+        ? { meal: {}, menuConfirmed: i % 3 === 0, menuNote: i % 3 === 0 ? 'Chef’s buffet: nasi minyak, ayam masak merah, kuih, teh tarik' : '' }
+        : { meal: { appetizer: 'Caesar Salad', main: pick(['Grilled Chicken', 'Beef Lasagna', 'Nasi Minyak Ayam'], i), dessert: 'Creme Brulee', drinks: 'Teh Tarik' } }),
       customer: { name, phone: `01${(i % 9) + 1}-${String(2000000 + i * 7919).slice(0, 3)} ${String(4000 + i * 37).slice(0, 4)}`, email: `${name.split(' ')[0].toLowerCase()}.demo@example.com`,
         company: pick(FACULTIES, i), address: 'Universiti Putra Malaysia, 43400 UPM Serdang, Selangor' },
       createdAt: new Date(created),

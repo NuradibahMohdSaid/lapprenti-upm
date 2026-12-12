@@ -254,7 +254,7 @@ function Bookings({ api, toast, newSince, newCount }) {
           {rows.map(b => (
             <Fragment key={b.id}>
               <tr className={(isNew(b) ? 'is-new' : '') + (open === b.id ? ' is-open' : '') + (b.date && b.date < todayIso() ? ' is-past' : '')}>
-                <td><b>{b.ref}</b>{isNew(b) && <span className="pill new">New</span>}{needsInvoice(b) && <span className="pill invoice" title="Billing invoice requested">Invoice</span>}</td>
+                <td><b>{b.ref}</b>{isNew(b) && <span className="pill new">New</span>}{needsInvoice(b) && <span className="pill invoice" title="Billing invoice requested">Invoice</span>}{menuTodo(b) && <span className="pill menu-todo" title="Chef's-menu package: contact the customer to confirm the menu">Menu to confirm</span>}</td>
                 <td>{b.kind === 'event' ? 'Event seats' : names.type[b.eventType] || b.eventType}{b.service === 'delivery' && <span className="pill delivery" title={'Catering delivered to ' + (b.venue || 'the customer')}>Delivery</span>}{b.eventName ? <><br /><small style={{ color: 'var(--muted)' }}>{b.eventName}</small></> : null}</td>
                 <td>{b.date || '—'} {b.time || ''}</td>
                 <td>{b.guests} pax</td>
@@ -271,7 +271,7 @@ function Bookings({ api, toast, newSince, newCount }) {
                     aria-expanded={open === b.id} onClick={() => setOpen(open === b.id ? null : b.id)}>i</button>
                 </td>
               </tr>
-              {open === b.id && <tr className="detail-row"><td colSpan="9"><BookingDetails b={b} names={names} /></td></tr>}
+              {open === b.id && <tr className="detail-row"><td colSpan="9"><BookingDetails b={b} names={names} api={api} toast={toast} onSaved={reload} /></td></tr>}
             </Fragment>
           ))}
           {list && rows.length === 0 && (
@@ -285,7 +285,7 @@ function Bookings({ api, toast, newSince, newCount }) {
 }
 
 /* everything the team needs to contact the customer about a booking */
-function BookingDetails({ b, names = { pkg: {}, type: {} } }) {
+function BookingDetails({ b, names = { pkg: {}, type: {} }, api, toast, onSaved }) {
   const c = b.customer || {}
   const m = b.meal || {}
   const phone = String(c.phone || '').replace(/[^\d+]/g, '')
@@ -321,6 +321,7 @@ function BookingDetails({ b, names = { pkg: {}, type: {} } }) {
         {row(b.kind === 'event' ? 'Dietary needs' : 'Food & other requests', b.special)}
         {row('Booked on', b.createdAt ? new Date(b.createdAt).toLocaleString('en-MY', { dateStyle: 'medium', timeStyle: 'short' }) : '')}
       </div>
+      {chefMenu(b) && <MenuConfirm b={b} api={api} toast={toast} onSaved={onSaved} />}
       {needsInvoice(b) && <InvoiceDetails b={b} names={names} />}
     </div>
   )
@@ -328,6 +329,51 @@ function BookingDetails({ b, names = { pkg: {}, type: {} } }) {
 
 /* the customer ticked "Need a billing invoice?" (older bookings: filled in one of its fields) */
 const needsInvoice = b => { const c = b.customer || {}; return !!(b.invoice || c.job || c.bill || (c.company && !c.address)) }
+/* buffet / hi-tea packages: no 3-course choice, so the team agrees the menu with the customer */
+const chefMenu = b => b.kind === 'hall' && !(b.meal && b.meal.main)
+const menuTodo = b => chefMenu(b) && !b.menuConfirmed && b.status !== 'cancelled' && !(b.date && b.date < todayIso())
+const minusDays = (iso, n) => { const d = new Date(iso + 'T00:00:00'); d.setDate(d.getDate() - n); return d.toLocaleDateString('en-CA') }
+
+/* reminder + record of the menu agreed with the customer */
+function MenuConfirm({ b, api, toast, onSaved }) {
+  const [note, setNote] = useState(b.menuNote || '')
+  const [busy, setBusy] = useState(false)
+  const by = b.date ? minusDays(b.date, 3) : ''
+  const overdue = by && by <= todayIso()
+  const save = async confirmed => {
+    if (!api) return
+    setBusy(true)
+    const res = await api('/api/bookings/' + b.id, 'PUT', { menuConfirmed: confirmed, menuNote: note })
+    setBusy(false)
+    if (!res.ok) { toast?.('Could not save'); return }
+    toast?.(confirmed ? 'Menu confirmed for ' + b.ref : 'Saved')
+    onSaved?.()
+  }
+  return (
+    <div className={'menu-confirm' + (b.menuConfirmed ? ' done' : overdue ? ' overdue' : '')}>
+      <div className="mc-head">
+        <h5>Menu confirmation</h5>
+        <span className={'pill ' + (b.menuConfirmed ? 'confirmed' : 'menu-todo')}>{b.menuConfirmed ? 'Confirmed' : 'To confirm'}</span>
+      </div>
+      {!b.menuConfirmed && (
+        <p className="mc-reminder">
+          This is a chef's-menu package (buffet / hi-tea). Please contact the customer to agree the menu
+          {by && <> by <b>{by}</b>{overdue ? ' (overdue)' : ''}</>}, the same day the final number of guests is due.
+          {b.vegetarian ? ` Remember the ${b.vegetarian} vegetarian meal${b.vegetarian === 1 ? '' : 's'}.` : ''}
+        </p>
+      )}
+      <label className="mc-label" htmlFor={'mn-' + b.id}>Agreed menu / notes</label>
+      <textarea id={'mn-' + b.id} rows="3" value={note} placeholder="e.g. Nasi minyak, ayam masak merah, kuih, teh tarik. 6 vegetarian sets." onChange={e => setNote(e.target.value)} />
+      <div className="mc-actions">
+        {b.menuConfirmed
+          ? <><button className="btn btn-xs" disabled={busy} onClick={() => save(true)}>Save notes</button>
+              <button className="btn btn-xs btn-ghost" disabled={busy} onClick={() => save(false)}>Undo confirmation</button></>
+          : <><button className="btn btn-xs btn-solid" disabled={busy} onClick={() => save(true)}>Mark menu confirmed</button>
+              <button className="btn btn-xs" disabled={busy} onClick={() => save(false)}>Save notes</button></>}
+      </div>
+    </div>
+  )
+}
 const durationLabel = d => ({ 4: 'half day (4 hours)', 8: 'full day (8 hours)' }[d] || `${d} hours`)
 
 /* everything needed to prepare the customer's invoice, plus a button to copy it as text */
