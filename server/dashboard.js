@@ -6,7 +6,8 @@
  *              compared with the same stretch of the period before (yesterday, last week, last month)
  *   stats      new bookings, expected revenue (pay at the venue, so "expected"), chat questions, messages
  *   today      hall and event reservations taking place today
- *   attention  pending bookings, unread Contact Us messages, chat questions Léa could not answer
+ *   attention  bookings in the next 3 days (to call the customer if needed), unread Contact Us
+ *              messages, chat questions Léa could not answer
  *   charts     bookings per day, popular packages, booking status
  *   chatbot    most asked questions and the ones Léa could not answer
  */
@@ -56,17 +57,19 @@ async function build(rangeIn) {
   const trendFrom = startOfMY(dates.addDays(today, -(trendDays - 1)));
   const earliest = new Date(Math.min(since.getTime(), trendFrom.getTime()));
 
-  const [recent, todays, pending, packages, msgs, unreadCount, inqs, unanswered, unansweredCount, pendingCount] = await Promise.all([
+  const soonTo = dates.addDays(today, 3);   // tomorrow … 3 days ahead (today has its own list)
+  const soonWhere = { date: { gt: today, lte: soonTo }, status: { not: 'cancelled' } };
+  const [recent, todays, soon, packages, msgs, unreadCount, inqs, unanswered, unansweredCount, soonCount] = await Promise.all([
     db.all('bookings', { createdAt: { gte: earliest } }),
     db.all('bookings', { date: today, status: { not: 'cancelled' } }),
-    db.prisma.booking.findMany({ where: { status: 'pending', OR: [{ date: { gte: today } }, { date: '' }] }, orderBy: [{ date: 'asc' }, { time: 'asc' }], take: 5 }),
+    db.prisma.booking.findMany({ where: soonWhere, orderBy: [{ date: 'asc' }, { time: 'asc' }], take: 5 }),
     db.all('packages'),
     db.prisma.message.findMany({ where: { replied: false }, orderBy: { at: 'desc' }, take: 5 }),
     db.count('messages', { replied: false }),
     db.prisma.inquiry.findMany({ where: { at: { gte: since } }, orderBy: { at: 'desc' } }),
     db.prisma.inquiry.findMany({ where: { answered: false, handled: false }, orderBy: { at: 'desc' }, take: 5 }),
     db.count('inquiries', { answered: false, handled: false }),
-    db.count('bookings', { status: 'pending', OR: [{ date: { gte: today } }, { date: '' }] }),
+    db.count('bookings', soonWhere),
   ]);
   const msgCounts = await Promise.all([cur, prev].map(([a, b]) => db.count('messages', { at: { gte: a, lt: b } })));
 
@@ -108,7 +111,7 @@ async function build(rangeIn) {
   }
   const eventSeats = inCur.filter(b => live(b) && b.kind === 'event');
   if (eventSeats.length) byPkg['Event seats'] = { name: 'Event seats', bookings: eventSeats.length, revenue: sum(eventSeats, b => b.total) };
-  const status = ['confirmed', 'pending', 'cancelled'].map(s => ({ status: s, count: inCur.filter(b => b.status === s).length }));
+  const status = ['confirmed', 'cancelled'].map(s => ({ status: s, count: inCur.filter(b => b.status === s).length }));
 
   /* ---- chatbot insights ---- */
   const groups = {};
@@ -127,7 +130,7 @@ async function build(rangeIn) {
     stats,
     todayList,
     attention: {
-      pending: { count: pendingCount, items: pending.map(b => ({ id: b.id, ref: b.ref, date: b.date, time: b.time, name: b.customerName, title: b.eventName || b.eventType })) },
+      upcoming: { count: soonCount, items: soon.map(b => ({ id: b.id, ref: b.ref, date: b.date, time: b.time, name: b.customerName, phone: b.customerPhone, guests: b.guests, title: b.eventName || b.eventType })) },
       messages: { count: unreadCount, items: msgs.map(m => ({ id: m.id, name: m.name, text: m.message.slice(0, 90), at: m.at })) },
       inquiries: { count: unansweredCount, items: unanswered.map(q => ({ id: q.id, question: q.question.slice(0, 120), at: q.at })) },
     },

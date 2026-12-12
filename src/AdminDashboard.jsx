@@ -9,7 +9,7 @@ import {
 
 const RANGES = [['today', 'Today'], ['week', 'This Week'], ['month', 'This Month']]
 const C = { maroon: '#4a1b20', brass: '#bd9a4e', brassDeep: '#9c7c38', line: '#e2d8c4', muted: '#6e6a5c' }
-const STATUS_COLOR = { confirmed: '#2e7d4f', pending: '#c9a240', cancelled: '#b05a4e' }
+const STATUS_COLOR = { confirmed: '#2e7d4f', cancelled: '#b05a4e' }
 const rm = n => 'RM ' + Math.round(n || 0).toLocaleString('en-MY')
 const shortDate = iso => new Date(iso + 'T00:00:00').toLocaleDateString('en-MY', { day: 'numeric', month: 'short' })
 const ago = at => {
@@ -96,8 +96,13 @@ export default function AdminDashboard({ api, go }) {
 
           <div className="panel attention">
             <h3>Needs Attention</h3>
-            <AttentionGroup title="Pending bookings" count={data.attention.pending.count} onOpen={() => go('bookings')} empty="No bookings waiting for confirmation.">
-              {data.attention.pending.items.slice(0, 3).map(b => <li key={b.id}><b>{b.ref}</b> {b.title || ''}<small>{b.date ? shortDate(b.date) : 'No date'} {b.time ? '· ' + time12(b.time) : ''}{b.name ? ' · ' + b.name : ''}</small></li>)}
+            <AttentionGroup title="Coming up (next 3 days)" count={data.attention.upcoming.count} onOpen={() => go('bookings')} empty="No bookings in the next 3 days." calm>
+              {data.attention.upcoming.items.slice(0, 3).map(b => (
+                <li key={b.id}><b>{b.title || b.ref}</b> · {b.guests} pax
+                  <small>{shortDate(b.date)} {b.time ? '· ' + time12(b.time) : ''}{b.name ? ' · ' + b.name : ''}
+                    {b.phone && <> · <a href={'tel:' + b.phone.replace(/[^\d+]/g, '')}>{b.phone}</a></>}</small>
+                </li>
+              ))}
             </AttentionGroup>
             <AttentionGroup title="Unread messages" count={data.attention.messages.count} onOpen={() => go('messages')} empty="All Contact Us messages replied.">
               {data.attention.messages.items.slice(0, 3).map(m => <li key={m.id}><b>{m.name}</b> {m.text}<small>{ago(m.at)}</small></li>)}
@@ -225,9 +230,10 @@ function StatCard({ label, value, s, vs, onClick, hint }) {
   )
 }
 
-function AttentionGroup({ title, count, onOpen, empty, children }) {
+function AttentionGroup({ title, count, onOpen, empty, children, calm }) {
+  // calm: an information list (upcoming bookings), so no red "needs action" badge
   return (
-    <div className={'att-group' + (count ? ' has' : '')}>
+    <div className={'att-group' + (count ? ' has' : '') + (calm ? ' calm' : '')}>
       <button type="button" className="att-head" onClick={onOpen}>
         <span>{title}</span><b className="att-count">{count}</b><span className="att-go">View →</span>
       </button>

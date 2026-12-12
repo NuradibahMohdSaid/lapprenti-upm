@@ -63,7 +63,7 @@ async function add() {
     const guests = 20 + ((i * 13) % 7) * 10;
     // most events are 1–6 weeks after booking; three are today so "Today's reservations" has entries
     const eventDate = i < 3 ? today : dates.addDays(myDate(created), 7 + ((i * 11) % 35));
-    const status = i % 9 === 4 ? 'cancelled' : ((i % 4 === 1 || daysAgo < 4) && i >= 3 && eventDate >= today ? 'pending' : 'confirmed');   // newer ones still waiting for staff
+    const status = i % 9 === 4 ? 'cancelled' : 'confirmed';   // bookings are confirmed straight away; staff cancel if needed
     const name = pick(NAMES, i);
     bookings.push({
       ref: `DEMO-${String(i + 1).padStart(3, '0')}`, kind: 'hall', status,
