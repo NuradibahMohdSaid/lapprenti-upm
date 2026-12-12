@@ -1,10 +1,11 @@
 /* Admin.jsx — Lapprenti UPM marketing-team dashboard (login gate + 8 views) */
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { Fragment, useCallback, useEffect, useRef, useState } from 'react'
 import { staff } from './auth.js'
 
 const VIEWS = [
   ['dashboard', 'Dashboard', 'Dashboard'],
   ['bookings', 'Bookings', 'Booking Schedule'],
+  ['availability', 'Availability', 'Hall Availability'],
   ['menu', 'Menus & Prices', 'Menus & Prices'],
   ['events', 'Events', 'Events'],
   ['packages', 'Packages', 'Packages'],
@@ -184,6 +185,7 @@ export default function Admin() {
               {view === 'faq' && <FaqView {...props} />}
               {view === 'inquiries' && <Inquiries {...props} />}
               {view === 'messages' && <Messages {...props} />}
+              {view === 'availability' && <Availability {...props} />}
             </section>
           )}
         </div>
@@ -243,34 +245,198 @@ function Bookings({ api, toast, newSince, newCount }) {
     await api('/api/bookings/' + id, 'PUT', { status })
     toast('Booking ' + status); reload()
   }
+  const [open, setOpen] = useState(null)   // id of the booking whose details are shown
   const rows = Array.isArray(list) ? list.slice().reverse() : []
   return (
     <div className="panel">
       <h3>Booking Schedule <button className="btn btn-xs" onClick={reload}>Refresh</button></h3>
-      <table>
-        <thead><tr><th>Ref</th><th>Event</th><th>Date / Time</th><th>Guests</th><th>Package</th><th>Payment</th><th>Status</th><th>Actions</th></tr></thead>
+      <div className="table-wrap">
+      <table className="bookings-table">
+        <thead><tr><th>Ref</th><th>Event</th><th>Date / Time</th><th>Guests</th><th>Package</th><th>Payment</th><th>Status</th><th>Actions</th><th aria-label="Details"></th></tr></thead>
         <tbody>
           {rows.map(b => (
-            <tr key={b.id} className={isNew(b) ? 'is-new' : ''}>
-              <td><b>{b.ref}</b>{isNew(b) && <span className="pill new">New</span>}</td>
-              <td>{b.kind === 'event' ? 'Event seats' : b.eventType}{b.eventName ? <><br /><small style={{ color: 'var(--muted)' }}>{b.eventName}</small></> : null}</td>
-              <td>{b.date || '—'} {b.time || ''}</td>
-              <td>{b.guests} pax</td>
-              <td>{b.kind === 'event' ? 'Per pax' : b.packageId} · RM {(b.total || 0).toLocaleString()}</td>
-              <td>{b.payment}</td>
-              <td><span className={'pill ' + b.status}>{b.status}</span></td>
-              <td className="actions">
-                {b.status !== 'confirmed' && <button className="btn btn-xs" onClick={() => setStatus(b.id, 'confirmed')}>Confirm</button>}
-                {b.status !== 'cancelled' && <button className="btn btn-xs btn-danger" onClick={() => setStatus(b.id, 'cancelled')}>Cancel</button>}
-              </td>
-            </tr>
+            <Fragment key={b.id}>
+              <tr className={(isNew(b) ? 'is-new' : '') + (open === b.id ? ' is-open' : '')}>
+                <td><b>{b.ref}</b>{isNew(b) && <span className="pill new">New</span>}</td>
+                <td>{b.kind === 'event' ? 'Event seats' : b.eventType}{b.eventName ? <><br /><small style={{ color: 'var(--muted)' }}>{b.eventName}</small></> : null}</td>
+                <td>{b.date || '—'} {b.time || ''}</td>
+                <td>{b.guests} pax</td>
+                <td>{b.kind === 'event' ? 'Per pax' : b.packageId} · RM {(b.total || 0).toLocaleString()}</td>
+                <td>{b.payment}</td>
+                <td><span className={'pill ' + b.status}>{b.status}</span></td>
+                <td className="actions">
+                  {b.status !== 'confirmed' && <button className="btn btn-xs" onClick={() => setStatus(b.id, 'confirmed')}>Confirm</button>}
+                  {b.status !== 'cancelled' && <button className="btn btn-xs btn-danger" onClick={() => setStatus(b.id, 'cancelled')}>Cancel</button>}
+                </td>
+                <td className="info-cell">
+                  <button className={'info-btn' + (open === b.id ? ' on' : '')} title="Customer details" aria-label={'Details for ' + b.ref}
+                    aria-expanded={open === b.id} onClick={() => setOpen(open === b.id ? null : b.id)}>i</button>
+                </td>
+              </tr>
+              {open === b.id && <tr className="detail-row"><td colSpan="9"><BookingDetails b={b} /></td></tr>}
+            </Fragment>
           ))}
           {list && rows.length === 0 && (
-            <tr><td colSpan="8" style={{ textAlign: 'center', color: 'var(--muted)', padding: 30 }}>No bookings yet. Create one from the customer site.</td></tr>
+            <tr><td colSpan="9" style={{ textAlign: 'center', color: 'var(--muted)', padding: 30 }}>No bookings yet. Create one from the customer site.</td></tr>
           )}
         </tbody>
       </table>
+      </div>
     </div>
+  )
+}
+
+/* everything the team needs to contact the customer about a booking */
+function BookingDetails({ b }) {
+  const c = b.customer || {}
+  const m = b.meal || {}
+  const phone = String(c.phone || '').replace(/[^\d+]/g, '')
+  const wa = phone.replace(/^\+/, '').replace(/^0/, '60')   // WhatsApp needs the country code (Malaysia 60)
+  const row = (label, value) => value ? <div className="d-row"><span>{label}</span><b>{value}</b></div> : null
+  return (
+    <div className="booking-details">
+      <div className="d-col">
+        <h4>Customer</h4>
+        {row('Name', c.name)}
+        {row('Phone', c.phone && <><a href={'tel:' + phone}>{c.phone}</a> · <a href={'https://wa.me/' + wa} target="_blank" rel="noopener noreferrer">WhatsApp</a></>)}
+        {row('Email', c.email && <a href={'mailto:' + c.email + '?subject=' + encodeURIComponent('Your booking ' + b.ref + " at L'apprenti")}>{c.email}</a>)}
+        {row('Signed-in account', b.account && b.account !== c.email ? b.account : '')}
+        {row('IC / Passport', c.ic)}
+        {row('Company / Dept', c.company)}
+        {row('Cost centre', c.job)}
+        {row('Billing address', c.bill)}
+      </div>
+      <div className="d-col">
+        <h4>Booking</h4>
+        {row('Reference', b.ref)}
+        {row('Date & time', `${b.date || '—'} ${b.time || ''}${b.duration ? ` · ${b.duration} hours` : ''}`)}
+        {row('Guests', b.guests + ' pax')}
+        {row('Total', 'RM ' + (b.total || 0).toLocaleString() + ' · pay at the restaurant')}
+        {b.kind !== 'event' && row('Meal', [m.appetizer, m.main, m.dessert, m.drinks].filter(Boolean).join(' · '))}
+        {row(b.kind === 'event' ? 'Dietary needs' : 'Special requests', b.special)}
+        {row('Booked on', b.createdAt ? new Date(b.createdAt).toLocaleString('en-MY', { dateStyle: 'medium', timeStyle: 'short' }) : '')}
+      </div>
+    </div>
+  )
+}
+
+/* ---------- availability: hall hours, weekly closed days, closures for a date ---------- */
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
+const HALF_HOURS = []
+for (let h = 6; h <= 23; h++) for (const mm of ['00', '30']) HALF_HOURS.push(`${String(h).padStart(2, '0')}:${mm}`)
+const STATUS_LABEL = { closed: 'Closed', booked: 'Fully booked', pending: 'Pending', available: 'Open' }
+const todayIso = () => new Date(Date.now() + 8 * 3600 * 1000).toISOString().slice(0, 10)   // Malaysia date
+const addDay = iso => new Date(new Date(iso + 'T00:00:00Z').getTime() + 86400000).toISOString().slice(0, 10)
+
+function Availability({ api, toast }) {
+  const [data, reload] = useLoad(api, '/api/admin/availability')
+  const [hrs, setHrs] = useState(null)
+  const [form, setForm] = useState({ from: todayIso(), to: '', kind: 'closed', blockFrom: '08:00', blockTo: '12:00', note: '' })
+  const [busy, setBusy] = useState(false)
+  useEffect(() => { if (data && !data.error) setHrs({ openFrom: data.openFrom, openTo: data.openTo, closedDays: data.closedDays || [] }) }, [data])
+  const setF = patch => setForm(f => ({ ...f, ...patch }))
+
+  const saveHours = async () => {
+    const res = await api('/api/admin/hall-hours', 'PUT', hrs)
+    const j = await res.json().catch(() => ({}))
+    if (!res.ok) return toast(j.error || 'Could not save')
+    toast('Hall hours saved'); reload()
+  }
+  const toggleDay = d => setHrs(h => ({ ...h, closedDays: h.closedDays.includes(d) ? h.closedDays.filter(x => x !== d) : [...h.closedDays, d].sort() }))
+
+  const saveDates = async () => {
+    const last = form.to && form.to >= form.from ? form.to : form.from
+    if (!form.from) return toast('Pick a date')
+    const list = []
+    for (let d = form.from; d <= last && list.length < 62; d = addDay(d)) list.push(d)
+    const body = form.kind === 'partial'
+      ? { blockFrom: form.blockFrom, blockTo: form.blockTo, note: form.note }
+      : { status: form.kind, note: form.note }
+    setBusy(true)
+    for (const d of list) {
+      const res = await api('/api/admin/availability/' + d, 'PUT', body)
+      if (!res.ok) { const j = await res.json().catch(() => ({})); setBusy(false); return toast(j.error || 'Could not save ' + d) }
+    }
+    setBusy(false)
+    toast(list.length > 1 ? `${list.length} dates saved` : 'Date saved')
+    setF({ note: '' }); reload()
+  }
+  const remove = async date => {
+    await api('/api/admin/availability/' + date, 'DELETE')
+    toast('Back to normal: ' + date); reload()
+  }
+
+  const upcoming = (data && data.overrides || []).filter(o => o.date >= todayIso())
+  return (
+    <>
+      <div className="panel">
+        <h3>Hall Hours</h3>
+        <p className="panel-note">The start times customers can choose, and the days the hall is normally closed.</p>
+        {hrs && (
+          <div className="inline-edit avail-form">
+            <div className="field"><label>Earliest start</label>
+              <select value={hrs.openFrom} onChange={e => { const v = e.target.value; setHrs(h => ({ ...h, openFrom: v })) }}>{HALF_HOURS.map(t => <option key={t}>{t}</option>)}</select></div>
+            <div className="field"><label>Latest start</label>
+              <select value={hrs.openTo} onChange={e => { const v = e.target.value; setHrs(h => ({ ...h, openTo: v })) }}>{HALF_HOURS.map(t => <option key={t}>{t}</option>)}</select></div>
+            <div className="field"><label>Closed every</label>
+              <div className="day-chips">
+                {DAYS.map((d, i) => (
+                  <button type="button" key={d} className={hrs.closedDays.includes(i) ? 'on' : ''} onClick={() => toggleDay(i)}>{d}</button>
+                ))}
+              </div>
+            </div>
+            <button className="btn btn-solid" onClick={saveHours}>Save hours</button>
+          </div>
+        )}
+      </div>
+
+      <div className="panel">
+        <h3>Close or Change Dates</h3>
+        <p className="panel-note">For emergency closing, public holidays, staff training or private use. Customers can't book a closed date or time, and Léa tells them the reason.</p>
+        <div className="inline-edit avail-form">
+          <div className="field"><label>From</label><input type="date" value={form.from} min={todayIso()} onChange={e => setF({ from: e.target.value })} /></div>
+          <div className="field"><label>To (optional)</label><input type="date" value={form.to} min={form.from} onChange={e => setF({ to: e.target.value })} /></div>
+          <div className="field"><label>What happens</label>
+            <select value={form.kind} onChange={e => setF({ kind: e.target.value })}>
+              <option value="closed">Closed all day</option>
+              <option value="partial">Closed part of the day</option>
+              <option value="booked">Mark fully booked</option>
+              <option value="pending">Mark pending (on hold)</option>
+              <option value="available">Open (even on a normal closed day)</option>
+            </select>
+          </div>
+          {form.kind === 'partial' && <>
+            <div className="field"><label>Closed from</label>
+              <select value={form.blockFrom} onChange={e => setF({ blockFrom: e.target.value })}>{HALF_HOURS.map(t => <option key={t}>{t}</option>)}</select></div>
+            <div className="field"><label>Until</label>
+              <select value={form.blockTo} onChange={e => setF({ blockTo: e.target.value })}>{HALF_HOURS.map(t => <option key={t}>{t}</option>)}</select></div>
+          </>}
+          <div className="field grow"><label>Reason (customers see this)</label>
+            <input value={form.note} maxLength={120} placeholder="e.g. Emergency closing, Public holiday" onChange={e => setF({ note: e.target.value })} /></div>
+          <button className="btn btn-solid" disabled={busy} onClick={saveDates}>{busy ? 'Saving…' : 'Save'}</button>
+        </div>
+
+        <div className="table-wrap">
+        <table>
+          <thead><tr><th>Date</th><th>Status</th><th>Hours</th><th>Reason</th><th>Actions</th></tr></thead>
+          <tbody>
+            {upcoming.map(o => (
+              <tr key={o.date}>
+                <td><b>{o.date}</b> <small style={{ color: 'var(--muted)' }}>{DAYS[new Date(o.date + 'T00:00:00Z').getUTCDay()]}</small></td>
+                <td><span className={'pill ' + (o.blockFrom ? 'partial' : o.status)}>{o.blockFrom ? 'Part closed' : STATUS_LABEL[o.status] || o.status}</span></td>
+                <td>{o.blockFrom ? `Closed ${o.blockFrom} – ${o.blockTo}` : o.status === 'closed' ? 'All day' : '—'}</td>
+                <td>{o.note || <span style={{ color: 'var(--muted)' }}>—</span>}</td>
+                <td className="actions"><button className="btn btn-xs btn-danger" onClick={() => remove(o.date)}>Remove</button></td>
+              </tr>
+            ))}
+            {data && upcoming.length === 0 && (
+              <tr><td colSpan="5" style={{ textAlign: 'center', color: 'var(--muted)', padding: 24 }}>No closures or changes coming up. Every date follows the normal hours.</td></tr>
+            )}
+          </tbody>
+        </table>
+        </div>
+      </div>
+    </>
   )
 }
 

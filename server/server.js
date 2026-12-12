@@ -26,6 +26,7 @@ const reminders = require('./reminders');
 const storage = require('./storage');
 const auth = require('./auth');
 const calendar = require('./calendar');
+const hours = require('./hours');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -154,23 +155,18 @@ app.get('/api/availability', wrap(async (req, res) => {
   const month = parseInt(req.query.month);
   if (!(year > 2000) || !(month >= 0 && month <= 11)) return res.status(400).json({ error: 'year and month (0-11) are required.' });
   const prefix = `${year}-${String(month + 1).padStart(2, '0')}-`;
-  const [overrides, bookings] = await Promise.all([
-    db.all('availabilityOverrides'),
-    db.all('bookings', { date: { startsWith: prefix }, status: { not: 'cancelled' } }),
-  ]);
-  const bookedDates = new Set(bookings.map(b => b.date));
+  const [hrs, booked] = await Promise.all([hours.loadHours(), hours.bookedDates({ date: { startsWith: prefix } })]);
   const days = new Date(year, month + 1, 0).getDate();
-  const result = {};
+  const result = {}, notes = {}, blocks = {};
   for (let d = 1; d <= days; d++) {
     const iso = prefix + String(d).padStart(2, '0');
-    if (overrides[iso]) { result[iso] = overrides[iso]; continue; }
-    if (bookedDates.has(iso)) { result[iso] = 'booked'; continue; }
-    // deterministic mock pattern so the calendar looks realistic
-    const r = (d * 7 + month * 3) % 9;
-    if (r === 0 || r === 4) result[iso] = 'booked';
-    else if (r === 2) result[iso] = 'pending';
-    else result[iso] = 'available';
+    result[iso] = hours.dayStatus(iso, hrs, booked);
+    const h = hours.dayHours(iso, hrs);
+    if (h.note) notes[iso] = h.note;
+    if (h.block) blocks[iso] = h.block;
   }
+  // ?details=1 also sends the hall hours, reasons and part-day closures (the booking form uses them)
+  if (req.query.details) return res.json({ days: result, notes, blocks, openFrom: hrs.openFrom, openTo: hrs.openTo });
   res.json(result);
 }));
 
@@ -283,13 +279,15 @@ async function keywordChat(message, L) {
   // 0) a date in the question -> answer from the calendar (past dates are flagged)
   const checked = await ai.checkDates(message);
   if (checked.length) {
-    const word = { available: en ? 'available' : 'tersedia', pending: en ? 'on hold (pending)' : 'ditahan (menunggu)', booked: en ? 'already booked' : 'sudah ditempah' };
+    const word = { available: en ? 'available' : 'tersedia', pending: en ? 'on hold (pending)' : 'ditahan (menunggu)', booked: en ? 'already booked' : 'sudah ditempah', closed: en ? 'closed' : 'ditutup' };
     const lines = checked.map(c => {
       const day = dates.pretty(c.iso, L);
       if (c.when === 'past') return en
         ? `${day} has already passed (${-c.days} day${c.days === -1 ? '' : 's'} ago), so it can't be booked.`
         : `${day} sudah berlalu (${-c.days} hari lalu), jadi tidak boleh ditempah.`;
-      return en ? `${day}: the hall is ${word[c.status] || c.status}.` : `${day}: dewan ${word[c.status] || c.status}.`;
+      const why = c.note ? ` (${c.note})` : '';
+      const part = c.block && c.status !== 'closed' ? (en ? `, but no events can start from ${c.block[0]} to ${c.block[1]}` : `, tetapi tiada acara boleh bermula dari ${c.block[0]} hingga ${c.block[1]}`) : '';
+      return en ? `${day}: the hall is ${word[c.status] || c.status}${part}${why}.` : `${day}: dewan ${word[c.status] || c.status}${part}${why}.`;
     });
     const tail = checked.some(c => c.when === 'past' || c.status !== 'available')
       ? (en ? ' Please pick another upcoming date. The "See Availability" calendar on the Reservation page shows open days.' : ' Sila pilih tarikh lain yang akan datang. Kalendar "Lihat Ketersediaan" di halaman Tempahan menunjukkan hari kosong.')
@@ -365,6 +363,9 @@ app.post('/api/bookings', requireUser, wrap(async (req, res) => {   // customers
   if (!day) return res.status(400).json({ error: 'That date is not valid.' });
   if (day.when === 'past') return res.status(400).json({ error: 'That date has already passed. Please pick an upcoming date.' });
   if (day.status === 'booked') return res.status(400).json({ error: 'That date is already fully booked. Please pick another date.' });
+  if (day.status === 'closed') return res.status(400).json({ error: `The restaurant is closed on that date${day.note ? ` (${day.note})` : ''}. Please pick another date.` });
+  const timeProblem = hours.timeProblem(b.date, b.time, await hours.loadHours());
+  if (timeProblem) return res.status(400).json({ error: timeProblem });
   const booking = await db.insert('bookings', {
     ref: 'LAP-' + Math.random().toString(36).slice(2, 7).toUpperCase(),
     kind: 'hall', status: 'confirmed', total: pkg.price * (parseInt(b.guests) || 0),
@@ -415,6 +416,38 @@ app.put('/api/bookings/:id', requireAdmin, wrap(async (req, res) => {
   }
   if (before.kind === 'event' && changes.status && changes.status !== before.status) await showInCalendar(before.eventId);   // seat count changed
   res.json(updated);
+}));
+
+/* =========================================================
+   ADMIN AVAILABILITY  — hall hours, closed days, closures for a date
+========================================================= */
+app.get('/api/admin/availability', requireAdmin, wrap(async (req, res) => {
+  const h = await hours.loadHours();
+  res.json({ openFrom: h.openFrom, openTo: h.openTo, closedDays: h.closedDays, overrides: Object.values(h.overrides) });
+}));
+app.put('/api/admin/hall-hours', requireAdmin, wrap(async (req, res) => {
+  const b = req.body || {};
+  const openFrom = hours.TIME.test(b.openFrom) ? b.openFrom : hours.DEFAULT.openFrom;
+  const openTo = hours.TIME.test(b.openTo) ? b.openTo : hours.DEFAULT.openTo;
+  if (openFrom > openTo) return res.status(400).json({ error: 'The earliest start time must be before the latest.' });
+  const closedDays = hours.parseDays((b.closedDays || []).join(',')).join(',');
+  const data = { openFrom, openTo, closedDays };
+  await db.prisma.hallHours.upsert({ where: { id: 'hall' }, create: { id: 'hall', ...data }, update: data });
+  res.json({ ok: true, ...data, closedDays: hours.parseDays(closedDays) });
+}));
+app.put('/api/admin/availability/:date', requireAdmin, wrap(async (req, res) => {
+  const date = req.params.date, b = req.body || {};
+  if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) return res.status(400).json({ error: 'Pick a date.' });
+  const partial = hours.TIME.test(b.blockFrom) && hours.TIME.test(b.blockTo);
+  if (partial && b.blockFrom >= b.blockTo) return res.status(400).json({ error: 'The closing time must be after the opening time.' });
+  const status = partial ? 'available' : (['closed', 'booked', 'pending', 'available'].includes(b.status) ? b.status : 'closed');
+  const data = { status, note: String(b.note || '').trim().slice(0, 120), blockFrom: partial ? b.blockFrom : '', blockTo: partial ? b.blockTo : '' };
+  const row = await db.prisma.availabilityOverride.upsert({ where: { date }, create: { date, ...data }, update: data });
+  res.json(row);
+}));
+app.delete('/api/admin/availability/:date', requireAdmin, wrap(async (req, res) => {
+  await db.prisma.availabilityOverride.deleteMany({ where: { date: req.params.date } });
+  res.json({ deleted: true });
 }));
 
 /* =========================================================

@@ -18,6 +18,7 @@
  */
 const db = require('./db');
 const dates = require('./dates');
+const hours = require('./hours');
 const { mealOptions } = require('./meals');
 
 const MODEL = process.env.GEMINI_MODEL || 'gemini-2.5-flash';
@@ -104,6 +105,7 @@ operating since 1989. It offers fine dining plus event & catering services in an
 
 CONTACT: +60 13-585 8669 · lapprentirestaurant.upm@gmail.com · Faculty of Food Science and Technology, UPM Serdang.
 HOURS: Monday–Friday 8am–5pm .
+HALL HOURS: ${hours.describeHours(await hours.loadHours())}
 PAYMENT: No online payment. Customers pay at the restaurant counter on the event day (hall bookings and event seats).
 POLICY: Before confirming, customers must tick that they agree to the reservation and cancellation policy.
 HOW TO BOOK: Reservation page → pick an event type → fill details → choose a package →
@@ -140,28 +142,25 @@ ${faq}`;
 }
 
 /* ---------- availability snapshot (volatile context) ---------- */
-function availabilityStatus(iso, overrides, bookedDates) {
-  if (overrides[iso]) return overrides[iso];
-  if (bookedDates.has(iso)) return 'booked';
-  const [, m, d] = iso.split('-').map(Number);
-  const r = (d * 7 + (m - 1) * 3) % 9;
-  if (r === 0 || r === 4) return 'booked';
-  if (r === 2) return 'pending';
-  return 'available';
-}
+/* the hall's hours, staff closures and real bookings, read once (see hours.js) */
 async function availabilityData() {
-  // read the database once, then work out each day
-  const [overrides, bookings] = await Promise.all([
-    db.all('availabilityOverrides'),
-    db.all('bookings', { status: { not: 'cancelled' }, date: { not: '' } }),
-  ]);
-  return { overrides, bookedDates: new Set(bookings.map(b => b.date)) };
+  const [hrs, booked] = await Promise.all([hours.loadHours(), hours.bookedDates()]);
+  return { hours: hrs, bookedDates: booked };
 }
-function availabilitySnapshot({ overrides, bookedDates }, today, days = 45) {
+/* "closed (Emergency closing)", "available, except 08:00-12:00 (Staff training)" ... */
+function dayLine(iso, a) {
+  const status = hours.dayStatus(iso, a.hours, a.bookedDates);
+  const h = hours.dayHours(iso, a.hours);
+  let line = status;
+  if (h.block && status !== 'closed') line += `, except ${h.block[0]}-${h.block[1]} (no events can start then)`;
+  if (h.note) line += ` (reason: ${h.note})`;
+  return line;
+}
+function availabilitySnapshot(a, today, days = 45) {
   const lines = [];
   for (let i = 0; i < days; i++) {
     const iso = dates.addDays(today, i);
-    lines.push(`${iso} (${dates.pretty(iso)}): ${availabilityStatus(iso, overrides, bookedDates)}`);
+    lines.push(`${iso} (${dates.pretty(iso)}): ${dayLine(iso, a)}`);
   }
   return lines.join('\n');
 }
@@ -176,11 +175,15 @@ async function checkDates(message, avail, today = dates.todayMY()) {
   const a = avail || await availabilityData();
   return found.map(f => {
     const { when, days } = dates.timing(f.iso, today);
+    const h = hours.dayHours(f.iso, a.hours);
     return {
       ...f,
       when,
       days,
-      status: when === 'past' ? 'passed' : availabilityStatus(f.iso, a.overrides, a.bookedDates),
+      status: when === 'past' ? 'passed' : hours.dayStatus(f.iso, a.hours, a.bookedDates),
+      note: h.note,
+      block: h.block,
+      line: when === 'past' ? '' : dayLine(f.iso, a),
     };
   });
 }
@@ -189,8 +192,8 @@ function describeChecked(list) {
   return list.map(c => {
     const label = `"${c.text}" = ${c.iso} (${dates.pretty(c.iso)})${c.guessedYear ? ' [no year written, so the next one]' : ''}`;
     if (c.when === 'past') return `${label}: IN THE PAST (${-c.days} day${c.days === -1 ? '' : 's'} ago). Cannot be booked or checked.`;
-    if (c.when === 'today') return `${label}: TODAY. Hall status: ${c.status}.`;
-    return `${label}: ${c.days} day${c.days === 1 ? '' : 's'} from today. Hall status: ${c.status}.`;
+    if (c.when === 'today') return `${label}: TODAY. Hall status: ${c.line}.`;
+    return `${label}: ${c.days} day${c.days === 1 ? '' : 's'} from today. Hall status: ${c.line}.`;
   }).join('\n');
 }
 
@@ -206,7 +209,7 @@ Rules:
 - Dates are written day first (Malaysian style): 3/12/25 means 3 December 2025.
 - When "DATES IN THE QUESTION" is given, it was checked by the system against today's date and the calendar. Trust it over your own reading.
 - If a date asked about is IN THE PAST, say clearly that the date has already passed (mention how long ago if helpful), so it can't be booked, and invite the user to choose an upcoming date. Do not give a hall status for past dates.
-- For upcoming dates, state the status (available / pending / booked). If booked, suggest picking another date; if pending, say it's on hold and may open up. Encourage using the "See Availability" calendar on the Reservation page for the live view.
+- For upcoming dates, state the status (available / pending / booked / closed). If booked or closed, suggest picking another date (give the reason if one is listed); if pending, say it's on hold and may open up. If some hours are blocked, say which start times are not possible that day. Encourage using the "See Availability" calendar on the Reservation page for the live view.
 - If the user asks about availability without giving a date, ask which date they have in mind.
 - For menu-recommendation requests, briefly suggest a fitting 3-course menu and point the user to the "AI Menu Recommendation" button on the Reservation page.
 - Be concise and warm: 2–5 sentences, no markdown headings. A few tasteful emoji are fine.

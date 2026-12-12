@@ -196,6 +196,7 @@ export function CalendarModal({ open, onClose, onPick }) {
     let cls = 'avail', clickable = true
     if (new Date(y, m, d) < today) { cls = 'empty'; clickable = false }
     else if (status === 'booked') { cls = 'booked'; clickable = false }
+    else if (status === 'closed') { cls = 'closed'; clickable = false }
     else if (status === 'pending') cls = 'pending'
     cells.push(
       <div key={d} className={'cal-cell ' + cls} onClick={clickable ? () => onPick(iso) : undefined}>{d}</div>
@@ -219,6 +220,7 @@ export function CalendarModal({ open, onClose, onPick }) {
         <span><i style={{ background: 'var(--cream-2)', border: '1px solid var(--line)' }}></i><span>{t('lg_avail')}</span></span>
         <span><i style={{ background: '#f3e3e0' }}></i><span>{t('lg_booked')}</span></span>
         <span><i style={{ background: '#f6efd9' }}></i><span>{t('lg_pending')}</span></span>
+        <span><i style={{ background: '#e9e4da' }}></i><span>{t('lg_closed')}</span></span>
       </div>
     </Modal>
   )

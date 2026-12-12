@@ -189,11 +189,24 @@ model Message {
 
 /* manual hall status for a date, overriding the calendar */
 model AvailabilityOverride {
-  date   String @id // YYYY-MM-DD
-  status String // available | pending | booked
-  seq    Int    @default(autoincrement())
+  date      String @id // YYYY-MM-DD
+  status    String // available | pending | booked | closed (set by staff in the admin "Availability" section)
+  note      String @default("") // reason shown to customers, e.g. "Emergency closing"
+  blockFrom String @default("") // HH:MM — part of the day unavailable, from...
+  blockTo   String @default("") // ...until HH:MM (empty = the whole day follows `status`)
+  seq       Int    @default(autoincrement())
 
   @@map("availability_overrides")
+}
+
+/* the hall's normal hours (one row, id "hall"): when an event may start, and weekly closed days */
+model HallHours {
+  id         String @id
+  openFrom   String @default("08:00") // earliest start time
+  openTo     String @default("22:00") // latest start time
+  closedDays String @default("") // weekdays the hall is closed, e.g. "0,6" (0 = Sunday … 6 = Saturday)
+
+  @@map("hall_hours")
 }
 
 // Sign-in codes and passwords are handled by Supabase Auth (auth schema), not by these tables.

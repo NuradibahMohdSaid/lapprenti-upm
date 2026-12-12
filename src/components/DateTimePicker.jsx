@@ -10,7 +10,7 @@ const pad = n => String(n).padStart(2, '0')
 const isoOf = (y, m, d) => `${y}-${pad(m + 1)}-${pad(d)}`
 
 /* ---------- month calendar ---------- */
-export function DateCalendar({ value, onChange }) {
+export function DateCalendar({ value, onChange, onInfo }) {
   const { lang, t } = useLang()
   const en = lang === 'en'
   const now = new Date()
@@ -20,17 +20,24 @@ export function DateCalendar({ value, onChange }) {
   const startOf = v => (v ? { y: +v.slice(0, 4), m: +v.slice(5, 7) - 1 } : { y: now.getFullYear(), m: now.getMonth() })
   const [cal, setCal] = useState(() => startOf(value))
   const [avail, setAvail] = useState({})
+  const [notes, setNotes] = useState({})   // staff reasons, e.g. "Emergency closing"
 
   // a date picked elsewhere (e.g. the "See availability" pop-up) jumps the calendar there
   useEffect(() => { if (value) setCal(startOf(value)) }, [value]) // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     let alive = true
-    fetch(`/api/availability?year=${cal.y}&month=${cal.m}`)
-      .then(r => r.json()).then(j => { if (alive) setAvail(j && !j.error ? j : {}) })
-      .catch(() => { if (alive) setAvail({}) })
+    fetch(`/api/availability?year=${cal.y}&month=${cal.m}&details=1`)
+      .then(r => r.json()).then(j => {
+        if (!alive) return
+        const ok = j && !j.error
+        setAvail(ok ? j.days || {} : {})
+        setNotes(ok ? j.notes || {} : {})
+        if (ok && onInfo) onInfo(j)   // hall hours + part-day closures, for the time slots
+      })
+      .catch(() => { if (alive) { setAvail({}); setNotes({}) } })
     return () => { alive = false }
-  }, [cal])
+  }, [cal]) // eslint-disable-line react-hooks/exhaustive-deps
 
   const move = n => setCal(c => { const d = new Date(c.y, c.m + n, 1); return { y: d.getFullYear(), m: d.getMonth() } })
   const isThisMonth = cal.y === now.getFullYear() && cal.m === now.getMonth()
@@ -39,7 +46,7 @@ export function DateCalendar({ value, onChange }) {
   const first = new Date(y, m, 1).getDay()
   const days = new Date(y, m + 1, 0).getDate()
   const dow = en ? ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'] : ['Ahd', 'Isn', 'Sel', 'Rab', 'Kha', 'Jum', 'Sab']
-  const label = { booked: en ? 'Full' : 'Penuh', pending: en ? 'Pending' : 'Menunggu' }
+  const label = { booked: en ? 'Full' : 'Penuh', pending: en ? 'Pending' : 'Menunggu', closed: en ? 'Closed' : 'Tutup' }
 
   const cells = []
   for (let i = 0; i < first; i++) cells.push(<div className="dc-cell blank" key={'b' + i} />)
@@ -47,11 +54,14 @@ export function DateCalendar({ value, onChange }) {
     const iso = isoOf(y, m, d)
     const past = iso < todayIso
     const status = past ? 'past' : (avail[iso] || 'available')
-    const canPick = !past && status !== 'booked'
+    const canPick = !past && status !== 'booked' && status !== 'closed'
+    const tip = status === 'booked' ? (en ? 'Fully booked' : 'Penuh')
+      : status === 'closed' ? (en ? 'Closed' : 'Tutup') + (notes[iso] ? ': ' + notes[iso] : '')
+      : notes[iso] || undefined
     const cls = ['dc-cell', status, iso === value && 'sel', iso === todayIso && 'today'].filter(Boolean).join(' ')
     cells.push(
       <button type="button" key={d} className={cls} disabled={!canPick} onClick={() => onChange(iso)}
-        title={status === 'booked' ? (en ? 'Fully booked' : 'Penuh') : undefined}>
+        title={tip}>
         <span className="dc-num">{d}</span>
         {label[status] && <span className="dc-tag">{label[status]}</span>}
       </button>
@@ -76,7 +86,9 @@ export function DateCalendar({ value, onChange }) {
         <span><i className="lg-avail"></i>{t('lg_avail')}</span>
         <span><i className="lg-pending"></i>{t('lg_pending')}</span>
         <span><i className="lg-booked"></i>{t('lg_booked')}</span>
+        <span><i className="lg-closed"></i>{t('lg_closed')}</span>
       </div>
+      {value && notes[value] && <p className="dc-note">{fmtDate(value)}: {notes[value]}</p>}
     </div>
   )
 }
@@ -90,7 +102,17 @@ const GROUPS = [
   ['evening', s => s >= '17:00'],
 ]
 
-export function TimeSlots({ value, onChange }) {
+/* why a start time can't be picked on that day ('' = it can) */
+export function slotProblem(s, info, date) {
+  if (!info) return ''
+  if (info.openFrom && s < info.openFrom) return 'early'
+  if (info.openTo && s > info.openTo) return 'late'
+  const b = date && info.blocks && info.blocks[date]
+  if (b && s >= b[0] && s < b[1]) return 'blocked'
+  return ''
+}
+
+export function TimeSlots({ value, onChange, info, date }) {
   const { lang } = useLang()
   const en = lang === 'en'
   const names = en
@@ -102,9 +124,14 @@ export function TimeSlots({ value, onChange }) {
         <div className="ts-group" key={key}>
           <div className="ts-label">{names[key]}</div>
           <div className="ts-grid">
-            {SLOTS.filter(test).map(s => (
-              <button type="button" key={s} className={s === value ? 'on' : ''} onClick={() => onChange(s)}>{fmtTime(s)}</button>
-            ))}
+            {SLOTS.filter(test).map(s => {
+              const no = slotProblem(s, info, date)
+              return (
+                <button type="button" key={s} className={s === value ? 'on' : ''} disabled={!!no}
+                  title={no === 'blocked' ? (en ? 'Not available on this day' : 'Tidak tersedia pada hari ini') : no ? (en ? 'Outside hall hours' : 'Di luar waktu dewan') : undefined}
+                  onClick={() => onChange(s)}>{fmtTime(s)}</button>
+              )
+            })}
           </div>
         </div>
       ))}
@@ -116,15 +143,20 @@ export function TimeSlots({ value, onChange }) {
 export default function DateTimePicker({ date, time, onDate, onTime }) {
   const { lang, t } = useLang()
   const en = lang === 'en'
+  const [info, setInfo] = useState(null)   // hall hours + part-day closures from the server
+  // a start time that isn't allowed on the newly picked day is cleared, so it can't be booked by mistake
+  useEffect(() => { if (time && slotProblem(time, info, date)) onTime('') }, [date, info]) // eslint-disable-line react-hooks/exhaustive-deps
+  const block = date && info && info.blocks && info.blocks[date]
   return (
     <div className="when-picker">
       <div className="when-col">
         <label>{t('f_date')}</label>
-        <DateCalendar value={date} onChange={onDate} />
+        <DateCalendar value={date} onChange={onDate} onInfo={setInfo} />
       </div>
       <div className="when-col">
         <label>{t('f_time')}</label>
-        <TimeSlots value={time} onChange={onTime} />
+        <TimeSlots value={time} onChange={onTime} info={info} date={date} />
+        {block && <p className="dc-note">{en ? `No events can start ${fmtTime(block[0])} – ${fmtTime(block[1])} on this day.` : `Tiada acara boleh bermula ${fmtTime(block[0])} – ${fmtTime(block[1])} pada hari ini.`}</p>}
         <div className={'when-summary' + (date && time ? ' ok' : '')}>
           {date || time
             ? <>{date ? fmtDate(date) : (en ? 'Pick a date' : 'Pilih tarikh')} · {time ? fmtTime(time) : (en ? 'pick a time' : 'pilih masa')}</>

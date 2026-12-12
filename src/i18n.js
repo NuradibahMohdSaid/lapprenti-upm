@@ -61,7 +61,7 @@ export const I18N = {
   otp_info:["We'll send a 6-digit verification code by email to confirm you're a real person.","Kami akan hantar kod pengesahan 6 digit melalui emel."],
   send_otp:["Send OTP","Hantar OTP"],enter_otp:["Enter the 6-digit code","Masukkan kod 6 digit"],verify:["Verify & Continue","Sahkan & Teruskan"],
   hall_avail:["Hall Availability","Ketersediaan Dewan"],synced:["Synced with Google Calendar · live","Disegerak dengan Google Calendar · langsung"],
-  lg_avail:["Available","Tersedia"],lg_booked:["Booked","Ditempah"],lg_pending:["Pending","Menunggu"],
+  lg_avail:["Available","Tersedia"],lg_booked:["Booked","Ditempah"],lg_pending:["Pending","Menunggu"],lg_closed:["Closed","Tutup"],
   ai_rec_title:["AI Menu Recommendation","Cadangan Menu AI"],ai_rec_sub:["Tell us your event theme — our AI curates a three-course menu from our database.","Beritahu tema acara anda — AI kami susun menu tiga hidangan."],
   event_theme:["Event Theme","Tema Acara"],get_rec:["Get Recommendation","Dapatkan Cadangan"],
   ai_assistant:["AI Assistant · RAG-powered","Pembantu AI · RAG"],

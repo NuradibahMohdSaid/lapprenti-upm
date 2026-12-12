@@ -22,7 +22,7 @@ const prisma = globalThis.__lapPrisma || (globalThis.__lapPrisma = new PrismaCli
 const MODELS = {
   admins: 'Admin', menu: 'MenuItem', eventTypes: 'EventType', packages: 'Package', meals: 'Meal',
   events: 'Event', themes: 'Theme', faq: 'Faq', bookings: 'Booking', inquiries: 'Inquiry', messages: 'Message',
-  availabilityOverrides: 'AvailabilityOverride',
+  availabilityOverrides: 'AvailabilityOverride', hallHours: 'HallHours',
 };
 const delegate = col => {
   const model = MODELS[col];
