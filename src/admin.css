@@ -26,7 +26,6 @@ a{color:inherit;text-decoration:none}
 .btn-xs{padding:.4em .9em;font-size:.6rem}
 .btn-del{background:#c2614e;color:#fff}
 .btn-del:hover{background:#a24c3b;border-color:#a24c3b}
-tr.is-past td{color:var(--muted)}
 
 /* login gate */
 .gate{min-height:100vh;display:grid;place-items:center;background:linear-gradient(160deg,var(--maroon-900),var(--maroon-700));padding:20px}
@@ -294,3 +293,11 @@ tr.detail-row:hover td{background:var(--cream-2)}
 .menu-confirm textarea{width:100%;box-sizing:border-box;border:1px solid var(--line);border-radius:6px;padding:8px 10px;font:inherit;font-size:.82rem;background:#fff;resize:vertical}
 .mc-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:8px}
 .att-list li.overdue small{color:#c0392b}
+/* past or cancelled bookings: settled, the team can remove them */
+.sched-bar{display:flex;align-items:center;gap:14px;flex-wrap:wrap;margin:-4px 0 12px}
+.sched-hint{margin:0;font-size:.78rem;color:#7a5a1e}
+tr.can-remove td{background:#f1ece2;font-weight:600}
+tr.can-remove td:first-child{box-shadow:inset 4px 0 0 #8d8678}
+tr.can-remove td small{font-weight:400}
+tr.can-remove.is-open td{background:#ebe4d6}
+.pill.past{background:#5b534a;color:#fff;margin-left:6px;vertical-align:middle}

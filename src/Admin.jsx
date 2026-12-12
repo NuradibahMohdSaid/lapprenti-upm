@@ -243,24 +243,39 @@ function Bookings({ api, toast, newSince, newCount }) {
     if (open === b.id) setOpen(null)
     toast('Booking ' + b.ref + ' deleted'); reload()
   }
-  const rows = Array.isArray(list) ? list.slice().reverse() : []
+  const all = Array.isArray(list) ? list.slice().reverse() : []
+  const isPast = b => !!(b.date && b.date < todayIso())
+  const doneCount = all.filter(canDelete).length
+  /* All / Upcoming / Past & cancelled (the ones the team can remove) */
+  const [show, setShow] = useState('all')
+  const rows = show === 'done' ? all.filter(canDelete) : show === 'upcoming' ? all.filter(b => !canDelete(b)) : all
   return (
     <div className="panel">
       <h3>Booking Schedule <button className="btn btn-xs" onClick={reload}>Refresh</button></h3>
+      <div className="sched-bar">
+        <div className="seg" role="tablist" aria-label="Show bookings">
+          {[['all', `All (${all.length})`], ['upcoming', `Upcoming (${all.length - doneCount})`], ['done', `Past & cancelled (${doneCount})`]].map(([k, label]) => (
+            <button key={k} type="button" role="tab" aria-selected={show === k} className={show === k ? 'on' : ''} onClick={() => setShow(k)}>{label}</button>
+          ))}
+        </div>
+        {doneCount > 0 && show !== 'done' && (
+          <p className="sched-hint"><b>{doneCount}</b> booking{doneCount === 1 ? ' is' : 's are'} past or cancelled (highlighted) and can be removed with <b>Delete</b>.</p>
+        )}
+      </div>
       <div className="table-wrap">
       <table className="bookings-table">
         <thead><tr><th>Ref</th><th>Event</th><th>Date / Time</th><th>Guests</th><th>Package</th><th>Payment</th><th>Status</th><th>Actions</th><th aria-label="Details"></th></tr></thead>
         <tbody>
           {rows.map(b => (
             <Fragment key={b.id}>
-              <tr className={(isNew(b) ? 'is-new' : '') + (open === b.id ? ' is-open' : '') + (b.date && b.date < todayIso() ? ' is-past' : '')}>
+              <tr className={(isNew(b) ? 'is-new' : '') + (open === b.id ? ' is-open' : '') + (canDelete(b) ? ' can-remove' : '') + (isPast(b) ? ' is-past' : '')}>
                 <td><b>{b.ref}</b>{isNew(b) && <span className="pill new">New</span>}{needsInvoice(b) && <span className="pill invoice" title="Billing invoice requested">Invoice</span>}{menuTodo(b) && <span className="pill menu-todo" title="Chef's-menu package: contact the customer to confirm the menu">Menu to confirm</span>}</td>
                 <td>{b.kind === 'event' ? 'Event seats' : names.type[b.eventType] || b.eventType}{b.service === 'delivery' && <span className="pill delivery" title={'Catering delivered to ' + (b.venue || 'the customer')}>Delivery</span>}{b.eventName ? <><br /><small style={{ color: 'var(--muted)' }}>{b.eventName}</small></> : null}</td>
                 <td>{b.date || '—'} {b.time || ''}</td>
                 <td>{b.guests} pax</td>
                 <td>{b.kind === 'event' ? 'Per pax' : names.pkg[b.packageId] || b.packageId || '—'} · RM {(b.total || 0).toLocaleString()}</td>
                 <td>{b.payment}</td>
-                <td><span className={'pill ' + b.status}>{b.status}</span></td>
+                <td><span className={'pill ' + b.status}>{b.status}</span>{isPast(b) && <span className="pill past" title="The event date has passed: settled, can be removed">Past</span>}</td>
                 <td className="actions">
                   {b.status !== 'confirmed' && <button className="btn btn-xs" onClick={() => setStatus(b.id, 'confirmed')}>Confirm</button>}
                   {b.status !== 'cancelled' && !canDelete(b) && <button className="btn btn-xs btn-danger" onClick={() => setStatus(b.id, 'cancelled')}>Cancel</button>}
@@ -275,7 +290,7 @@ function Bookings({ api, toast, newSince, newCount }) {
             </Fragment>
           ))}
           {list && rows.length === 0 && (
-            <tr><td colSpan="9" style={{ textAlign: 'center', color: 'var(--muted)', padding: 30 }}>No bookings yet. Create one from the customer site.</td></tr>
+            <tr><td colSpan="9" style={{ textAlign: 'center', color: 'var(--muted)', padding: 30 }}>{show === 'done' ? 'No past or cancelled bookings to remove.' : show === 'upcoming' ? 'No upcoming bookings.' : 'No bookings yet. Create one from the customer site.'}</td></tr>
           )}
         </tbody>
       </table>
