@@ -224,9 +224,6 @@ main{padding-top:64px}
 .stepper button:hover{background:var(--brass);color:#fff}
 .stepper b{min-width:28px;text-align:center;font-size:1.2rem;color:var(--maroon-800)}
 .stepper span{font-size:.75rem;color:var(--muted)}
-.ev-pay{display:flex;gap:8px;flex-wrap:wrap}
-.ev-pay button{flex:1;min-width:96px;padding:10px;border:1px solid var(--line);border-radius:9px;background:var(--cream-2);font-family:'Jost',sans-serif;font-size:.78rem;color:var(--ink);cursor:pointer}
-.ev-pay button.on{border-color:var(--brass);background:#fff;color:var(--maroon-800);box-shadow:0 0 0 1px var(--brass)}
 .ev-total{display:flex;justify-content:space-between;align-items:baseline;border-top:1px solid var(--line);padding-top:14px;color:var(--muted)}
 .ev-total b{font-family:'Cormorant Garamond',serif;font-size:1.9rem;color:var(--maroon-800)}
 .ev-error{color:#a33;font-size:.85rem}
@@ -336,14 +333,7 @@ main{padding-top:64px}
 .summary-row:last-child{border:none;font-weight:600;color:var(--maroon-800);font-size:1rem;padding-top:12px}
 .summary-row span:first-child{color:var(--muted)}
 
-.pay-methods{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;margin-bottom:24px}
-.pay-opt{border:1px solid var(--line);border-radius:12px;padding:20px;text-align:center;cursor:pointer;background:var(--cream-2);transition:.2s}
-.pay-opt:hover{border-color:var(--brass)}
-.pay-opt.sel{border-color:var(--brass);background:#fff;box-shadow:0 0 0 2px var(--brass-soft)}
-.pay-opt .em{font-size:1.6rem}
-.pay-opt h4{font-size:1.2rem;color:var(--maroon-800);margin-top:6px}
 .pay-detail{border:1px dashed var(--line);border-radius:12px;padding:22px;background:var(--cream-2);margin-bottom:22px}
-.qr-box{width:160px;height:160px;margin:0 auto;background:#fff;border:1px solid var(--line);border-radius:10px;display:grid;place-items:center;padding:10px}
 
 .wiz-nav{display:flex;justify-content:space-between;align-items:center;margin-top:30px;padding-top:22px;border-top:1px solid var(--line);gap:10px}
 .note{font-size:.95rem;color:var(--muted);font-style:italic;font-family:'Cormorant Garamond'}
@@ -512,3 +502,13 @@ footer{background:var(--maroon-900);color:var(--cream);padding:70px 0 30px}
 @media(max-width:480px){.dc-cell{min-height:42px}.dc-cell .dc-tag{font-size:.46rem}.dc-nav .dc-today{display:none}}
 .bk-gcal{display:inline-block;margin-top:10px;font-size:.78rem;color:var(--maroon-800);text-decoration:underline;text-underline-offset:3px}
 .bk-gcal:hover{color:var(--brass-deep)}
+
+/* pay at the restaurant + reservation policy */
+.pay-later h4{font-size:1.15rem;color:var(--maroon-800);margin-bottom:6px}
+.pay-later p{font-size:.92rem;color:var(--ink)}
+.policy-check{display:flex;align-items:flex-start;gap:10px;margin:4px 0 22px;font-size:.92rem;color:var(--ink);cursor:pointer;line-height:1.45}
+.policy-check input{width:18px;height:18px;margin-top:2px;accent-color:var(--maroon-800);flex:none;cursor:pointer}
+.ev-card .policy-check{margin:14px 0 12px;font-size:.85rem}
+.ev-pay-note{font-size:.85rem;color:var(--ink);background:var(--cream-2);border:1px dashed var(--line);border-radius:9px;padding:10px 12px}
+.pay-note{max-width:420px;margin:14px auto 0;padding:10px 14px;border-radius:10px;background:#fbf3e4;border:1px solid var(--brass-soft);color:var(--maroon-800);font-size:.9rem}
+.btn:disabled{opacity:.45;cursor:not-allowed}

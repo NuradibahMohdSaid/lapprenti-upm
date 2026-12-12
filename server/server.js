@@ -122,13 +122,14 @@ app.post('/api/events/:id/reserve', requireUser, wrap(async (req, res) => {
   if (!EMAIL_RE.test(email)) return res.status(400).json({ error: 'Invalid email address.' });
   if (!(guests >= 1)) return res.status(400).json({ error: 'Enter at least 1 guest.' });
   if (guests > e.seatsLeft) return res.status(400).json({ error: `Only ${e.seatsLeft} seat(s) left.` });
+  if (b.agreePolicy !== true) return res.status(400).json({ error: 'Please agree to the reservation and cancellation policy.' });
 
   // reserve_event_seats() (prisma/security.sql) locks the event row, re-counts the seats and
   // inserts the booking in one step, so two people can never take the same last seats
   try {
     const booking = await db.reserveEventSeats({
       eventId: e.id, guests, name, phone, email,
-      special: String(b.dietary || ''), payment: String(b.payment || 'qr'), account: req.user.email,
+      special: String(b.dietary || ''), payment: 'counter', account: req.user.email,   // paid at the restaurant on the day
     });
     await showInCalendar(e.id);   // the team's calendar shows the new seat count
     res.json({ ok: true, booking });
@@ -364,6 +365,7 @@ app.post('/api/bookings', optionalUser, wrap(async (req, res) => {
   const cust = b.customer || {};
   if (!String(cust.name || '').trim() || !String(cust.phone || '').trim() || !/^\S+@\S+\.\S+$/.test(String(cust.email || '').trim()))
     return res.status(400).json({ error: 'Please fill in your name, phone number and a valid email.' });
+  if (b.agreePolicy !== true) return res.status(400).json({ error: 'Please agree to the reservation and cancellation policy.' });
   const [day] = await ai.checkDates(b.date);
   if (!day) return res.status(400).json({ error: 'That date is not valid.' });
   if (day.when === 'past') return res.status(400).json({ error: 'That date has already passed. Please pick an upcoming date.' });
@@ -374,7 +376,7 @@ app.post('/api/bookings', optionalUser, wrap(async (req, res) => {
     eventType: b.eventType, eventName: b.eventName || '', date: b.date || '', time: b.time || '',
     duration: b.duration || '', guests: b.guests || 0, special: b.special || '',
     packageId: pkg.id, meal: b.meal || {},
-    customer: b.customer || {}, payment: b.payment || 'qr',
+    customer: b.customer || {}, payment: 'counter',   // paid at the restaurant on the event day
     account: req.user ? req.user.email : '',   // the signed-in customer (from their Supabase session)
   });
   booking.calendarEventId = await addToCalendar(booking, pkg);   // the team's Google Calendar (skipped when not set up)

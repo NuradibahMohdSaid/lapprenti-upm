@@ -8,7 +8,7 @@ import { AddToCalendar } from '../gcal.jsx'
 export const defaultR = () => ({
   step: 0, eventType: null, customEvent: '', eventName: '', date: '', time: '', duration: '4', guests: 80, special: '',
   pkgId: 'gold', meal: { appetizer: 0, main: 0, dessert: 0, drinks: 0 }, mealTab: 'appetizer', aiSet: null,
-  billing: false, payment: 'qr', customer: {}, booking: null,
+  billing: false, payment: 'counter', agreed: false, customer: {}, booking: null,
 })
 
 const STEP_KEYS = ['st_event', 'st_package', 'st_meal', 'st_customer', 'st_payment']
@@ -86,11 +86,12 @@ export default function Formpage({ R, setR, data, user, toast, onScrollToWizard,
       const problem = stepProblem(s)
       if (problem) { toast(problem); set({ step: s }); return }
     }
+    if (!R.agreed) { toast(t('agree_needed')); return }
     const payload = {
       eventType: isOther ? customEvent : R.eventType, eventName: R.eventName, date: R.date, time: R.time, duration: R.duration,
       guests: R.guests, special: R.special, packageId: R.pkgId,
       meal: { appetizer: mealName('appetizer'), main: mealName('main'), dessert: mealName('dessert'), drinks: mealName('drinks') },
-      customer, payment: R.payment,   // the account is taken from the Supabase session
+      customer, payment: 'counter', agreePolicy: true,   // paid at the restaurant; the account is taken from the Supabase session
     }
     let booking
     try {
@@ -220,64 +221,33 @@ export default function Formpage({ R, setR, data, user, toast, onScrollToWizard,
     </>
   )
 
-  /* ---------- step 4: payment ---------- */
-  const qrSvg = () => {
-    const rects = []
-    for (let y = 0; y < 11; y++) for (let x = 0; x < 11; x++) {
-      if ((x * y + x + y) % 3 === 0 || (x < 3 && y < 3) || (x > 7 && y < 3) || (x < 3 && y > 7))
-        rects.push(<rect key={x + '-' + y} x={x * 13} y={y * 13} width="12" height="12" fill="#341215" />)
-    }
-    return <svg viewBox="0 0 143 143" width="140" height="140">{rects}</svg>
-  }
-  const stepPayment = () => {
-    const pm = [['qr', t('pay_qr')], ['bank', t('pay_bank')], ['journal', t('pay_journal')]]
-    return (
-      <>
-        <div className="wiz-q">{t('q_payment')}</div>
-        <div className="summary-box">
-          <h4>{t('summary')}</h4>
-          <div className="summary-row"><span>{t('sm_event')}</span><span>{et ? et.name : '—'}{R.eventName ? ' · ' + R.eventName : ''}</span></div>
-          <div className="summary-row"><span>{t('sm_date')}</span><span>{R.date || '—'} {R.time || ''}</span></div>
-          <div className="summary-row"><span>{t('sm_guests')}</span><span>{R.guests} pax</span></div>
-          <div className="summary-row"><span>{t('sm_package')}</span><span>{pkg.name} (RM {pkg.price}/pax)</span></div>
-          <div className="summary-row"><span>{t('m_appetizer')} / {t('m_main')} / {t('m_dessert')}</span><span>{mealName('appetizer')}, {mealName('main')}, {mealName('dessert')}</span></div>
-          <div className="summary-row"><span>{t('sm_total')}</span><span>RM {total.toLocaleString()}</span></div>
-        </div>
-        <div className="pay-methods">
-          {pm.map(p => (
-            <div key={p[0]} className={'pay-opt' + (R.payment === p[0] ? ' sel' : '')} onClick={() => set({ payment: p[0] })}>
-              <h4>{p[1]}</h4>
-            </div>
-          ))}
-        </div>
-        {R.payment === 'qr' && (
-          <div className="pay-detail" style={{ textAlign: 'center' }}>
-            <div className="qr-box">{qrSvg()}</div>
-            <p className="note" style={{ marginTop: 12, display: 'block' }}>{t('qr_hint')}</p>
-          </div>
-        )}
-        {R.payment === 'bank' && (
-          <div className="pay-detail">
-            <p style={{ fontSize: '.9rem' }}>{t('bank_hint')}</p>
-            <div className="field" style={{ marginTop: 12 }}><label>Upload Receipt</label><input type="file" /></div>
-          </div>
-        )}
-        {R.payment === 'journal' && (
-          <div className="pay-detail">
-            <p style={{ fontSize: '.9rem' }}>{t('journal_hint')}</p>
-            <div className="form-grid" style={{ marginTop: 12 }}>
-              <div className="field"><label>{t('f_company')}</label><input placeholder="Faculty / Dept" /></div>
-              <div className="field"><label>{t('f_jobid')}</label><input placeholder="Cost centre" /></div>
-            </div>
-          </div>
-        )}
-        <div className="wiz-nav">
-          <button className="btn btn-ghost" onClick={wizBack}>‹ {t('back')}</button>
-          <button className="btn btn-solid" onClick={confirmBooking}>{t('confirm_booking')}</button>
-        </div>
-      </>
-    )
-  }
+  /* ---------- step 4: payment (paid at the restaurant) + policy ---------- */
+  const stepPayment = () => (
+    <>
+      <div className="wiz-q">{t('q_payment')}</div>
+      <div className="summary-box">
+        <h4>{t('summary')}</h4>
+        <div className="summary-row"><span>{t('sm_event')}</span><span>{et ? et.name : '—'}{R.eventName ? ' · ' + R.eventName : ''}</span></div>
+        <div className="summary-row"><span>{t('sm_date')}</span><span>{R.date || '—'} {R.time || ''}</span></div>
+        <div className="summary-row"><span>{t('sm_guests')}</span><span>{R.guests} pax</span></div>
+        <div className="summary-row"><span>{t('sm_package')}</span><span>{pkg.name} (RM {pkg.price}/pax)</span></div>
+        <div className="summary-row"><span>{t('m_appetizer')} / {t('m_main')} / {t('m_dessert')}</span><span>{mealName('appetizer')}, {mealName('main')}, {mealName('dessert')}</span></div>
+        <div className="summary-row"><span>{t('sm_total')}</span><span>RM {total.toLocaleString()}</span></div>
+      </div>
+      <div className="pay-detail pay-later">
+        <h4>{t('pay_at_restaurant')}</h4>
+        <p>{t('pay_at_restaurant_d')}</p>
+      </div>
+      <label className="policy-check">
+        <input type="checkbox" checked={!!R.agreed} onChange={e => set({ agreed: e.target.checked })} />
+        <span>{t('agree_policy')}</span>
+      </label>
+      <div className="wiz-nav">
+        <button className="btn btn-ghost" onClick={wizBack}>‹ {t('back')}</button>
+        <button className="btn btn-solid" disabled={!R.agreed} onClick={confirmBooking}>{t('confirm_booking')}</button>
+      </div>
+    </>
+  )
 
   /* ---------- confirmation ---------- */
   const confirmation = () => (
@@ -285,6 +255,7 @@ export default function Formpage({ R, setR, data, user, toast, onScrollToWizard,
       <h2>{t('confirmed')}</h2>
       <div className="ref">{t('ref_no')}: {R.booking.ref}</div>
       <p style={{ maxWidth: 420, margin: '0 auto', color: 'var(--muted)' }}>{t('confirm_msg')}</p>
+      <p className="pay-note">{t('pay_note')}</p>
       <div style={{ marginTop: 24, display: 'flex', gap: 12, justifyContent: 'center', flexWrap: 'wrap' }}>
         <AddToCalendar label={t('add_gcal')} date={R.date} time={R.time} hours={R.duration} bookingRef={R.booking.ref} guests={R.guests}
           title={`${R.eventName || et?.name || t('book_your_event')} – L'apprenti`} />

@@ -86,7 +86,7 @@ function seedData() {
     faq: [
       { id: 'f1', keywords: 'available free book date availability kosong tersedia tarikh', answer_en: 'I checked our Google Calendar — the hall has open slots on most weekdays this month, with weekends filling fast. Use the "See Availability" button on the Reservation page for the live calendar.', answer_bm: 'Saya semak Google Calendar — dewan ada slot kosong pada kebanyakan hari minggu. Tekan butang "Lihat Ketersediaan" di halaman Tempahan.' },
       { id: 'f2', keywords: 'package pakej catering katering price harga cost', answer_en: 'Our catering packages: Silver RM70/pax, Gold RM90/pax, Platinum RM120/pax. Each includes a 3-course meal; higher tiers add premium decor, AV and free-flow drinks.', answer_bm: 'Pakej katering: Silver RM70/pax, Gold RM90/pax, Platinum RM120/pax.' },
-      { id: 'f3', keywords: 'pay payment bayar qr bank journal jurnal', answer_en: 'We accept QR payment, bank transfer, and journal billing for internal UPM departments. You choose at the final step of booking.', answer_bm: 'Kami terima bayaran QR, pindahan bank dan bil jurnal untuk jabatan UPM.' },
+      { id: 'f3', keywords: 'pay payment bayar qr bank journal jurnal kaunter counter', answer_en: 'There is no online payment. You pay at the restaurant counter on the event day.', answer_bm: 'Tiada bayaran dalam talian. Anda bayar di kaunter restoran pada hari acara.' },
       { id: 'f4', keywords: 'reserve book tempah how do i book', answer_en: 'To book: go to Reservation, pick an event type, fill in the details, choose a package, select your 3-course meal, enter your info, then pay.', answer_bm: 'Untuk tempah: ke Tempahan, pilih jenis acara, isi maklumat, pilih pakej, pilih hidangan, kemudian bayar.' }
     ],
 

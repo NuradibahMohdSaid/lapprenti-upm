@@ -26,7 +26,7 @@ export default function EventPage({ eventId, user, go, toast, openLogin, onReser
   const { lang, t } = useLang()
   const en = lang === 'en'
   const [ev, setEv] = useState(null)          // null = loading, false = not found
-  const [form, setForm] = useState({ name: '', phone: '', email: '', guests: 1, dietary: '', payment: 'qr' })
+  const [form, setForm] = useState({ name: '', phone: '', email: '', guests: 1, dietary: '', payment: 'counter', agreed: false })
   const [error, setError] = useState('')
   const [done, setDone] = useState(null)       // the saved booking
   const [busy, setBusy] = useState(false)
@@ -59,11 +59,12 @@ export default function EventPage({ eventId, user, go, toast, openLogin, onReser
     if (!user) { toast(t('ev_login_first')); openLogin(); return }
     if (!form.name.trim() || !form.phone.trim()) return setError(t('ev_need_name'))
     if (!EMAIL_RE.test(email)) return setError(en ? 'Enter a valid email, e.g. name@gmail.com' : 'Masukkan emel yang sah, cth. nama@gmail.com')
+    if (!form.agreed) return setError(t('agree_needed'))
     setBusy(true)
     try {
       const res = await customer.authFetch(`/api/events/${ev.id}/reserve`, {
         method: 'POST', headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ ...form, email }),   // the account comes from the Supabase session
+        body: JSON.stringify({ ...form, email, payment: 'counter', agreePolicy: true }),   // the account comes from the Supabase session
       })
       if (res.status === 401) { toast(en ? 'Your session ended. Please sign in again.' : 'Sesi tamat. Sila log masuk semula.'); openLogin(); return }
       const json = await res.json()
@@ -121,6 +122,7 @@ export default function EventPage({ eventId, user, go, toast, openLogin, onReser
                 <h3>{t('ev_reserved')}</h3>
                 <p>{done.guests} × RM{ev.price} = <b>RM{done.total}</b></p>
                 <p className="ref">{t('ref_no')} <b>{done.ref}</b></p>
+                <p className="pay-note">{t('pay_note')}</p>
                 <p className="note">{t('ev_reserved_note')}</p>
                 <AddToCalendar label={t('add_gcal')} className="btn btn-solid" date={ev.date} time={ev.start} end={ev.end}
                   title={ev.title} venue={ev.venue} bookingRef={done.ref} guests={done.guests} />
@@ -150,15 +152,15 @@ export default function EventPage({ eventId, user, go, toast, openLogin, onReser
                 </div>
                 <div className="field"><label>{t('ev_dietary')}</label><input value={form.dietary} placeholder={t('ev_dietary_ph')} onChange={e => set({ dietary: e.target.value })} /></div>
                 <div className="field"><label>{t('st_payment')}</label>
-                  <div className="ev-pay">
-                    {[['qr', t('pay_qr')], ['bank', t('pay_bank')], ['counter', t('ev_pay_counter')]].map(([k, label]) => (
-                      <button type="button" key={k} className={form.payment === k ? 'on' : ''} onClick={() => set({ payment: k })}>{label}</button>
-                    ))}
-                  </div>
+                  <p className="ev-pay-note">{t('pay_at_restaurant_d')}</p>
                 </div>
                 <div className="ev-total"><span>{form.guests} × RM{ev.price}</span><b>RM{total}</b></div>
+                <label className="policy-check">
+                  <input type="checkbox" checked={form.agreed} onChange={e => set({ agreed: e.target.checked })} />
+                  <span>{t('agree_policy')}</span>
+                </label>
                 {error && <p className="ev-error">{error}</p>}
-                <button className="btn btn-solid ev-submit" disabled={busy} onClick={reserve}>{user ? t('ev_confirm') : t('ev_login_confirm')}</button>
+                <button className="btn btn-solid ev-submit" disabled={busy || (user && !form.agreed)} onClick={reserve}>{user ? t('ev_confirm') : t('ev_login_confirm')}</button>
                 <p className="note">{t('ev_reminder_note')}</p>
               </>
             )}
