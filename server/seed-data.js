@@ -108,8 +108,8 @@ function seedData() {
 function seedEvents() {
   return [
     {
-      id: 'e1', title: 'Lumière Garden Luncheon', organiser: 'Lapprenti UPM',
-      date: '2026-11-18', start: '12:30', end: '14:00', venue: 'Lapprenti Restaurant, Food 6, UPM',
+      id: 'e1', title: 'Lumière Garden Luncheon', organiser: 'L\'apprenti UPM',
+      date: '2026-11-18', start: '12:30', end: '14:00', venue: 'L\'apprenti Restaurant, Food 6, UPM',
       price: 35, seats: 40, deadline: '2026-11-17T20:00', poster: '/images/events/lumiere-garden.jpg',
       description: 'You are warmly invited to indulge in an elegant fine dining lunch experience, surrounded by the beauty of a blooming garden-inspired ambience. Harvested by nature, perfected on the plate. Limited seating!',
       menu: 'Mocktail: Spring Mocktail\nAppetizer: Blooming Garden Nicoise Salad\nSoup: Golden Harvest Pumpkin Veloute\nMain Course: Aromatic Chicken Roulade with Garden Florals & Delicate Sauce\nDessert: Midnight Bloom Chocolate Tart with Vanilla Cloud Cream\nBeverages: Coffee and Tea',
@@ -124,7 +124,7 @@ function seedEvents() {
       contact: 'Event office · 03-1234 5678'
     },
     {
-      id: 'e3', title: 'Buffet Fusion Style', organiser: 'Lapprenti UPM',
+      id: 'e3', title: 'Buffet Fusion Style', organiser: 'L\'apprenti UPM',
       date: '2026-12-04', start: '18:00', end: '22:00', venue: 'Garden Terrace',
       price: 68, seats: 60, deadline: '2026-12-02T20:00', poster: '/images/catering-buffet.jpg',
       description: 'An evening buffet bringing together Malaysian favourites and western classics under the stars.',

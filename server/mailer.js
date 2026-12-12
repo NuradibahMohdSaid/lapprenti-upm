@@ -1,5 +1,5 @@
 /**
- * mailer.js — Gmail emails for Lapprenti UPM (via Nodemailer): the day-before event reminders.
+ * mailer.js — Gmail emails for L'apprenti UPM (via Nodemailer): the day-before event reminders.
  *
  * Sign-in codes are NOT sent from here any more — Supabase Auth emails them (set the same
  * Gmail as "Custom SMTP" in the Supabase dashboard, see README).
@@ -35,7 +35,7 @@ async function sendReminderEmail({ to, booking, eventLabel, when }) {
   const rows = [
     ['Event', eventLabel], ['Date & time', when],
     ['Guests', `${booking.guests} pax`], ['Reference', booking.ref],
-    ['Venue', booking.venue || 'Lapprenti UPM, Serdang, Selangor'],
+    ['Venue', booking.venue || 'L\'apprenti UPM, Serdang, Selangor'],
   ];
   await tx.sendMail({
     from: `"L'apprenti UPM" <${process.env.GMAIL_USER}>`,

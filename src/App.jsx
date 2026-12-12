@@ -1,4 +1,4 @@
-/* App.jsx — Lapprenti UPM customer site: shared state, short pages, footer */
+/* App.jsx — L'apprenti UPM customer site: shared state, short pages, footer */
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { LangContext, makeT, useLang } from './i18n.js'
 import Nav from './components/Nav.jsx'
@@ -233,7 +233,7 @@ function StoryLayout() {
       </div>
       <div className="about-figure">
         <div className="photo">
-          <img src="/images/restaurant.jpg" alt="Lapprenti UPM" />
+          <img src="/images/restaurant.jpg" alt="L'apprenti UPM" />
         </div>
       </div>
       <div className="about-text">
@@ -417,7 +417,7 @@ function Footer() {
         <div><h4>{t('working_hours')}</h4><ul><li>Monday–Friday · 8am–5pm</li></ul></div>
         <div><h4>{t('socials')}</h4><ul><li>Instagram</li><li>Facebook</li><li>Website</li></ul></div>
       </div>
-      <div className="foot-bottom">© 1989–2026 Lapprenti UPM · <span>{t('foot_rights')}</span> · <a href="/admin" style={{ color: 'var(--brass)' }}>Admin</a></div>
+      <div className="foot-bottom">© 1989–2026 L'apprenti UPM · <span>{t('foot_rights')}</span> · <a href="/admin" style={{ color: 'var(--brass)' }}>Admin</a></div>
     </footer>
   )
 }

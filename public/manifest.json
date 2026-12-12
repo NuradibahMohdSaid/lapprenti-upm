@@ -1,7 +1,7 @@
 {
   "name": "L'apprenti UPM — Restaurant & Event Catering",
   "short_name": "L'apprenti UPM",
-  "description": "Reserve the event hall, choose your 3-course menu, and plan your event at Lapprenti UPM.",
+  "description": "Reserve the event hall, choose your 3-course menu, and plan your event at L'apprenti UPM.",
   "start_url": "/",
   "display": "standalone",
   "background_color": "#1c0a0c",

@@ -1,5 +1,5 @@
 /**
- * setup-db.js — prepares your Supabase project for Lapprenti UPM:
+ * setup-db.js — prepares your Supabase project for L'apprenti UPM:
  *   1. tables          from prisma/schema.prisma
  *   2. security        Row Level Security + database functions (prisma/security.sql)
  *   3. starting data   fills any EMPTY table

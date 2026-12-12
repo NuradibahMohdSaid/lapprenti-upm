@@ -1,5 +1,5 @@
-/* sw.js — offline cache for the Lapprenti UPM PWA (Vite build) */
-const CACHE = 'lapprenti-v6';   // bump to clear old copies on every phone/browser
+/* sw.js — offline cache for the L'apprenti UPM PWA (Vite build) */
+const CACHE = 'lapprenti-v7';   // bump to clear old copies on every phone/browser
 // Vite gives JS/CSS hashed names, so only the fixed files are listed here;
 // the built JS/CSS are cached automatically the first time they are loaded.
 const ASSETS = [

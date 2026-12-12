@@ -1,5 +1,5 @@
 /**
- * db.js — data layer for Lapprenti UPM: PostgreSQL on Supabase, through Prisma.
+ * db.js — data layer for L'apprenti UPM: PostgreSQL on Supabase, through Prisma.
  *
  * The tables are defined in prisma/schema.prisma. This file keeps the same small
  * API the rest of the server used with the old JSON file — all / find / insert /

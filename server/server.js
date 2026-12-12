@@ -1,5 +1,5 @@
 /**
- * server.js — Lapprenti UPM reservation system API (Express).
+ * server.js — L'apprenti UPM reservation system API (Express).
  *
  * Runs two ways:
  *   - on your computer:  npm run build && npm start   ->  http://localhost:3000
@@ -590,7 +590,7 @@ module.exports = app;
 /* `npm start` / `npm run server` on your computer */
 if (require.main === module) {
   app.listen(PORT, () => {
-    console.log(`\n  Lapprenti UPM running:`);
+    console.log(`\n  L'apprenti UPM running:`);
     console.log(`   Customer  ->  http://localhost:${PORT}`);
     console.log(`   Admin     ->  http://localhost:${PORT}/admin`);
     console.log(`   Database  ->  ${process.env.DATABASE_URL ? 'Supabase PostgreSQL (DATABASE_URL)' : 'NOT SET — add DATABASE_URL to server/.env, then run npm run db:setup'}`);

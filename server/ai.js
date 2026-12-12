@@ -1,5 +1,5 @@
 /**
- * ai.js — free-tier LLM integration (Google Gemini) for Lapprenti UPM.
+ * ai.js — free-tier LLM integration (Google Gemini) for L'apprenti UPM.
  *
  * Uses Google's Gemini API (free tier via Google AI Studio — no credit card needed)
  * through its REST endpoint with the built-in `fetch` (Node 18+), so there is NO extra
@@ -247,7 +247,7 @@ User question: ${message}` }]
 /* =========================================================
    MENU RECOMMENDATION  — themed 3-course menu from the real menu DB
 ========================================================= */
-const REC_SYSTEM = `You are the menu designer for Lapprenti UPM. Given an event theme, choose a cohesive
+const REC_SYSTEM = `You are the menu designer for L'apprenti UPM. Given an event theme, choose a cohesive
 three-course menu (appetizer, main, dessert) that fits the theme.
 You may ONLY choose dishes from the lists below, which are the restaurant's real menu. Never invent a dish
 or change a dish's name. If nothing fits the theme well, pick the closest dishes from the lists.

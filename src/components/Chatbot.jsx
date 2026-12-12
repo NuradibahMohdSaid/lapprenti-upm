@@ -31,8 +31,8 @@ export default function Chatbot() {
     if (next && !started.current) {
       started.current = true
       botSay(en
-        ? "Hello! I'm Léa, the Lapprenti assistant. Ask me about availability, menus, events, packages or anything else."
-        : 'Hai! Saya Léa, pembantu Lapprenti. Tanya tentang ketersediaan, menu, acara atau pakej.')
+        ? "Hello! I'm Léa, the L'apprenti assistant. Ask me about availability, menus, events, packages or anything else."
+        : 'Hai! Saya Léa, pembantu L\'apprenti. Tanya tentang ketersediaan, menu, acara atau pakej.')
     }
   }
 

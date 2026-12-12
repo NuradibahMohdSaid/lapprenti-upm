@@ -1,4 +1,4 @@
-// schema.prisma — Lapprenti UPM database (PostgreSQL on Supabase)
+// schema.prisma — L'apprenti UPM database (PostgreSQL on Supabase)
 //
 // Create / update the tables and add the starting data with:  npm run db:setup
 // Every table has a `seq` column that only keeps rows in the order they were added.

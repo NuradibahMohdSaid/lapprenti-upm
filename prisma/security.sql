@@ -1,4 +1,4 @@
--- security.sql — Supabase security and database functions for Lapprenti UPM.
+-- security.sql — Supabase security and database functions for L'apprenti UPM.
 -- Applied by `npm run db:setup` after the tables are created (safe to run again).
 --
 -- HOW ACCESS WORKS

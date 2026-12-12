@@ -1,4 +1,4 @@
-/* Admin.jsx — Lapprenti UPM marketing-team dashboard (login gate + 8 views) */
+/* Admin.jsx — L'apprenti UPM marketing-team dashboard (login gate + 8 views) */
 import { Fragment, Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react'
 // the Dashboard (and its chart library) loads as its own file, so the rest of the admin page stays small
 const AdminDashboard = lazy(() => import('./AdminDashboard.jsx'))
@@ -119,7 +119,7 @@ export default function Admin() {
     return () => { clearInterval(timer); document.removeEventListener('visibilitychange', onBack); window.removeEventListener('focus', onBack) }
   }, [loggedIn, refreshCounts])
 
-  /* the browser tab shows the total too, e.g. "(3) Lapprenti UPM — Admin Dashboard" */
+  /* the browser tab shows the total too, e.g. "(3) L'apprenti UPM — Admin Dashboard" */
   useEffect(() => {
     const total = counts.bookings + counts.inquiries + counts.messages
     const base = document.title.replace(/^\(\d+\) /, '')
@@ -160,7 +160,7 @@ export default function Admin() {
 
       <div className={'shell' + (loggedIn ? ' show' : '')}>
         <aside className="side">
-          <div className="brand">LAPPRENTI<small>Admin Console</small></div>
+          <div className="brand">L'APPRENTI<small>Admin Console</small></div>
           <nav>
             {VIEWS.map(([key, label]) => (
               <a key={key} className={view === key ? 'on' : ''} onClick={() => openView(key)}>
@@ -608,7 +608,7 @@ function MenuView({ api, toast, delItem }) {
 
 /* ---------- events ---------- */
 const EMPTY_EVENT = {
-  title: '', organiser: 'Lapprenti UPM', date: '', start: '12:00', end: '14:00', venue: '',
+  title: '', organiser: 'L\'apprenti UPM', date: '', start: '12:00', end: '14:00', venue: '',
   price: '', seats: '', deadline: '', description: '', menu: '', contact: '', poster: '',
 }
 const PAY = { qr: 'QR', bank: 'Bank transfer', counter: 'At counter' }
@@ -699,11 +699,11 @@ function EventsView({ api, toast, delItem }) {
           </div>
           <div className="ev-fields">
             <div className="field wide"><label>Event name *</label><input placeholder="Lumière Garden Luncheon" value={f.title} onChange={ch('title')} /></div>
-            <div className="field wide"><label>Organiser</label><input placeholder="Lapprenti UPM or faculty name" value={f.organiser} onChange={ch('organiser')} /></div>
+            <div className="field wide"><label>Organiser</label><input placeholder="L'apprenti UPM or faculty name" value={f.organiser} onChange={ch('organiser')} /></div>
             <div className="field"><label>Date *</label><input type="date" value={f.date} onChange={ch('date')} /></div>
             <div className="field"><label>Start *</label><input type="time" value={f.start} onChange={ch('start')} /></div>
             <div className="field"><label>End</label><input type="time" value={f.end} onChange={ch('end')} /></div>
-            <div className="field wide"><label>Venue</label><input placeholder="Lapprenti Restaurant, Food 6, UPM" value={f.venue} onChange={ch('venue')} /></div>
+            <div className="field wide"><label>Venue</label><input placeholder="L'apprenti Restaurant, Food 6, UPM" value={f.venue} onChange={ch('venue')} /></div>
             <div className="field"><label>Price per pax (RM) *</label><input type="number" min="0" value={f.price} onChange={ch('price')} /></div>
             <div className="field"><label>Total seats *</label><input type="number" min="1" value={f.seats} onChange={ch('seats')} /></div>
             <div className="field"><label>Reserve by</label><input type="datetime-local" value={f.deadline} onChange={ch('deadline')} /></div>
