@@ -22,7 +22,7 @@ const prisma = globalThis.__lapPrisma || (globalThis.__lapPrisma = new PrismaCli
 const MODELS = {
   admins: 'Admin', menu: 'MenuItem', eventTypes: 'EventType', packages: 'Package', meals: 'Meal',
   events: 'Event', themes: 'Theme', faq: 'Faq', bookings: 'Booking', inquiries: 'Inquiry', messages: 'Message',
-  availabilityOverrides: 'AvailabilityOverride', hallHours: 'HallHours',
+  availabilityOverrides: 'AvailabilityOverride', hallHours: 'HallHours', holidays: 'Holiday',
 };
 const delegate = col => {
   const model = MODELS[col];
@@ -36,7 +36,7 @@ for (const m of Prisma.dmmf.datamodel.models) {
   FIELDS[m.name] = {};
   for (const f of m.fields) if (f.kind === 'scalar' || f.kind === 'enum') FIELDS[m.name][f.name] = f;
 }
-const KEY = { Theme: 'key', AvailabilityOverride: 'date', OtpCode: 'email' };   // tables whose id column has another name
+const KEY = { Theme: 'key', AvailabilityOverride: 'date', Holiday: 'date', OtpCode: 'email' };   // tables whose id column has another name
 const INTERNAL = ['seq'];   // never written from, or sent to, the website
 
 /* booking.customer.{name,...}  <->  booking.customer{Name,...} columns */

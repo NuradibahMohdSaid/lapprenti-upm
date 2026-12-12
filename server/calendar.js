@@ -51,6 +51,19 @@ async function accessToken() {
   return cached.token;
 }
 
+/* the service account can sign in (the holiday calendar is public, so the staff calendar ID isn't needed) */
+const googleEnabled = () => !!(process.env.GOOGLE_SERVICE_ACCOUNT_EMAIL && process.env.GOOGLE_PRIVATE_KEY);
+
+/* read events from another calendar, e.g. Google's public holiday calendar */
+async function listEvents(calendarId, query) {
+  const res = await fetch(API + encodeURIComponent(calendarId) + '/events?' + new URLSearchParams(query), {
+    headers: { Authorization: 'Bearer ' + await accessToken() },
+  });
+  const json = await res.json().catch(() => ({}));
+  if (!res.ok) throw new Error(`Google Calendar read failed (${res.status}): ${json.error?.message || 'unknown error'}`);
+  return json.items || [];
+}
+
 async function call(method, path, body) {
   const res = await fetch(API + encodeURIComponent(process.env.GOOGLE_CALENDAR_ID) + path, {
     method,
@@ -194,4 +207,4 @@ async function syncShow(e, taken) {
 
 const removeShow = id => removeEvent(showId(id));
 
-module.exports = { calendarEnabled, addBooking, removeEvent, eventFor, syncShow, removeShow, showFor, showId, signedAssertion, _resetToken: () => { cached = null; } };
+module.exports = { calendarEnabled, googleEnabled, listEvents, addBooking, removeEvent, eventFor, syncShow, removeShow, showFor, showId, signedAssertion, _resetToken: () => { cached = null; } };

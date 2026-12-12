@@ -357,6 +357,22 @@ function Availability({ api, toast }) {
     toast('Back to normal: ' + date); reload()
   }
 
+  /* public holidays: closed automatically; staff can open one (a date setting beats the holiday) */
+  const [syncing, setSyncing] = useState(false)
+  const syncHolidays = async () => {
+    setSyncing(true)
+    const res = await api('/api/admin/holidays/sync', 'POST')
+    const j = await res.json().catch(() => ({}))
+    setSyncing(false)
+    toast(res.ok ? `${j.count} public holiday${j.count === 1 ? '' : 's'} loaded from Google` : (j.error || 'Could not load holidays'))
+    if (res.ok) reload()
+  }
+  const openHoliday = async h => {
+    const res = await api('/api/admin/availability/' + h.date, 'PUT', { status: 'available', note: 'Open on ' + h.name })
+    if (res.ok) { toast(`${h.name}: the hall is open for bookings`); reload() }
+  }
+  const overrideFor = date => (data && data.overrides || []).find(o => o.date === date)
+
   const upcoming = (data && data.overrides || []).filter(o => o.date >= todayIso())
   return (
     <>
@@ -377,6 +393,47 @@ function Availability({ api, toast }) {
               </div>
             </div>
             <button className="btn btn-solid" onClick={saveHours}>Save hours</button>
+          </div>
+        )}
+      </div>
+
+      <div className="panel">
+        <h3>Public Holidays
+          {data && data.holidaysConnected && <button className="btn btn-xs" disabled={syncing} onClick={syncHolidays}>{syncing ? 'Syncing…' : 'Sync now'}</button>}
+        </h3>
+        <p className="panel-note">
+          From Google’s “Holidays in Malaysia” calendar: national holidays plus {data?.holidayState || 'Selangor'}’s. The hall is closed on these days
+          automatically; press <b>Open this day</b> if it will work that day.
+          {data?.holidaysSyncedAt && <> Last updated {new Date(data.holidaysSyncedAt).toLocaleString('en-MY', { dateStyle: 'medium', timeStyle: 'short' })} (refreshes weekly).</>}
+        </p>
+        {data && !data.holidaysConnected && (
+          <p className="dash-empty">Google is not connected yet. Add the GOOGLE_SERVICE_ACCOUNT_EMAIL and GOOGLE_PRIVATE_KEY settings to load holidays automatically. Until then, close holidays below.</p>
+        )}
+        {data && data.holidaysConnected && (
+          <div className="table-wrap">
+          <table>
+            <thead><tr><th>Date</th><th>Holiday</th><th>Hall</th><th>Actions</th></tr></thead>
+            <tbody>
+              {(data.holidays || []).map(h => {
+                const o = overrideFor(h.date)
+                return (
+                  <tr key={h.date}>
+                    <td style={{ whiteSpace: 'nowrap' }}><b>{h.date}</b> <small style={{ color: 'var(--muted)' }}>{DAYS[new Date(h.date + 'T00:00:00Z').getUTCDay()]}</small></td>
+                    <td>{h.name}</td>
+                    <td>{o
+                      ? <span className={'pill ' + (o.blockFrom ? 'partial' : o.status)}>{o.blockFrom ? 'Part closed' : (o.status === 'available' ? 'Open (staff)' : STATUS_LABEL[o.status])}</span>
+                      : <span className="pill closed">Closed</span>}</td>
+                    <td className="actions">{o
+                      ? <button className="btn btn-xs" onClick={() => remove(h.date)}>Close for holiday</button>
+                      : <button className="btn btn-xs" onClick={() => openHoliday(h)}>Open this day</button>}</td>
+                  </tr>
+                )
+              })}
+              {(data.holidays || []).length === 0 && (
+                <tr><td colSpan="4" style={{ textAlign: 'center', color: 'var(--muted)', padding: 24 }}>No holidays loaded yet. Press “Sync now”.</td></tr>
+              )}
+            </tbody>
+          </table>
           </div>
         )}
       </div>

@@ -2,6 +2,7 @@
  * hours.js — when the hall can be booked. One place for the rules, used by the calendar,
  * the booking check and Léa:
  *   - normal hours: earliest / latest start time, and weekly closed days   (hall_hours table)
+ *   - public holidays, loaded from Google (holidays.js)                     (holidays table)
  *   - staff changes for a date: closed (e.g. emergency), booked, pending or available,
  *     with a reason, and optionally only part of the day blocked          (availability_overrides)
  *   - real bookings (any booking that isn't cancelled makes the day full); every other day is open
@@ -18,15 +19,17 @@ const weekday = iso => new Date(`${iso}T00:00:00Z`).getUTCDay();
 
 /* everything the rules need, read once */
 async function loadHours() {
-  const [row, rows] = await Promise.all([
+  const [row, rows, hols] = await Promise.all([
     db.find('hallHours', 'hall').catch(() => null),
     db.prisma.availabilityOverride.findMany({ orderBy: { date: 'asc' } }),
+    db.prisma.holiday.findMany().catch(() => []),   // before db:setup adds the table: no holidays
   ]);
   return {
     openFrom: row && TIME.test(row.openFrom) ? row.openFrom : DEFAULT.openFrom,
     openTo: row && TIME.test(row.openTo) ? row.openTo : DEFAULT.openTo,
     closedDays: row ? parseDays(row.closedDays) : DEFAULT.closedDays,
     overrides: Object.fromEntries(rows.map(r => [r.date, r])),
+    holidays: Object.fromEntries(hols.map(h => [h.date, h.name])),
   };
 }
 
@@ -36,6 +39,7 @@ function dayStatus(iso, hours, bookedDates) {
   if (o && o.status === 'closed' && !o.blockFrom) return 'closed';   // staff closed the whole day
   if (bookedDates.has(iso)) return 'booked';                         // a real booking
   if (o && o.status) return o.status === 'closed' ? 'available' : o.status;   // staff set it (beats the weekly closed day); part-day closures stay bookable outside the blocked hours
+  if (hours.holidays && hours.holidays[iso]) return 'closed';        // public holiday (staff can open it above)
   if (hours.closedDays.includes(weekday(iso))) return 'closed';      // normal closed day
   return 'available';
 }
@@ -44,7 +48,9 @@ function dayStatus(iso, hours, bookedDates) {
 function dayHours(iso, hours) {
   const o = hours.overrides[iso];
   const block = o && TIME.test(o.blockFrom) && TIME.test(o.blockTo) ? [o.blockFrom, o.blockTo] : null;
-  return { openFrom: hours.openFrom, openTo: hours.openTo, block, note: (o && o.note) || '' };
+  const holiday = (hours.holidays && hours.holidays[iso]) || '';
+  // reason customers see: the staff's note; otherwise the holiday's name (unless staff opened that day)
+  return { openFrom: hours.openFrom, openTo: hours.openTo, block, holiday, note: o ? (o.note || '') : holiday };
 }
 
 /* '' when the start time is fine, otherwise why not */
@@ -65,7 +71,7 @@ async function bookedDates(where = {}) {
 /* one line for Léa's knowledge base */
 function describeHours(hours) {
   const closed = hours.closedDays.map(d => DAY_NAMES[d]);
-  return `Events can start between ${hours.openFrom} and ${hours.openTo}.${closed.length ? ` The hall is normally closed on ${closed.join(', ')}.` : ''}`;
+  return `Events can start between ${hours.openFrom} and ${hours.openTo}.${closed.length ? ` The hall is normally closed on ${closed.join(', ')}.` : ''} It is also closed on public holidays unless staff open it (the availability list shows each holiday's name).`;
 }
 
 module.exports = { DEFAULT, TIME, loadHours, dayStatus, dayHours, timeProblem, bookedDates, describeHours, parseDays };

@@ -24,6 +24,7 @@ ALTER TABLE public.inquiries              ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.messages               ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.availability_overrides ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.hall_hours             ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.holidays               ENABLE ROW LEVEL SECURITY;
 
 -- =====================================================================
 -- 2) DATABASE FUNCTIONS
@@ -134,6 +135,6 @@ BEGIN
       )
   $p$;
 
-  -- admins, inquiries, messages, themes, availability_overrides, hall_hours: no policies => no API access at all
+  -- admins, inquiries, messages, themes, availability_overrides, hall_hours, holidays: no policies => no API access at all
 END;
 $$;

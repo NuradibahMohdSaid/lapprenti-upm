@@ -27,6 +27,7 @@ const storage = require('./storage');
 const auth = require('./auth');
 const calendar = require('./calendar');
 const hours = require('./hours');
+const holidays = require('./holidays');
 const dashboard = require('./dashboard');
 
 const app = express();
@@ -442,8 +443,23 @@ app.delete('/api/bookings/:id', requireAdmin, wrap(async (req, res) => {
    ADMIN AVAILABILITY  — hall hours, closed days, closures for a date
 ========================================================= */
 app.get('/api/admin/availability', requireAdmin, wrap(async (req, res) => {
-  const h = await hours.loadHours();
-  res.json({ openFrom: h.openFrom, openTo: h.openTo, closedDays: h.closedDays, overrides: Object.values(h.overrides) });
+  const [h, hall] = await Promise.all([hours.loadHours(), db.find('hallHours', 'hall').catch(() => null)]);
+  const today = dates.todayMY();
+  res.json({
+    openFrom: h.openFrom, openTo: h.openTo, closedDays: h.closedDays, overrides: Object.values(h.overrides),
+    holidays: Object.entries(h.holidays).filter(([d]) => d >= today).sort().map(([date, name]) => ({ date, name })),
+    holidaysSyncedAt: hall?.holidaysSyncedAt || null, holidaysConnected: calendar.googleEnabled(), holidayState: holidays.state(),
+  });
+}));
+/* load public holidays from Google now (it also happens once a week by itself) */
+app.post('/api/admin/holidays/sync', requireAdmin, wrap(async (req, res) => {
+  try {
+    const r = await holidays.sync();
+    res.status(r.ok ? 200 : 400).json(r);
+  } catch (e) {
+    console.warn('Holiday sync failed:', e.message);
+    res.status(502).json({ ok: false, error: 'Could not load holidays from Google: ' + e.message });
+  }
 }));
 app.put('/api/admin/hall-hours', requireAdmin, wrap(async (req, res) => {
   const b = req.body || {};
@@ -541,8 +557,10 @@ app.get('/api/admin/stats', requireAdmin, wrap(async (req, res) => {
 app.get('/api/cron/reminders', wrap(async (req, res) => {
   const secret = process.env.CRON_SECRET;
   if (secret && req.headers.authorization !== `Bearer ${secret}`) return res.status(401).json({ error: 'Unauthorized.' });
-  if (!mailer.mailEnabled()) return res.json({ sent: [], note: 'Email is not configured (GMAIL_USER / GMAIL_APP_PASSWORD).' });
-  res.json({ sent: await reminders.checkReminders({ db, mailer }) });
+  // public holidays from Google: refreshed here once a week (a failure never stops the reminders)
+  const hol = await holidays.syncIfDue().catch(e => ({ ok: false, error: e.message }));
+  if (!mailer.mailEnabled()) return res.json({ sent: [], holidays: hol, note: 'Email is not configured (GMAIL_USER / GMAIL_APP_PASSWORD).' });
+  res.json({ sent: await reminders.checkReminders({ db, mailer }), holidays: hol });
 }));
 
 /* unknown /api route -> JSON 404 (instead of the website's HTML) */
